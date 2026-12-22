@@ -15,6 +15,7 @@ import {
   onSnapshot,
   query,
   runTransaction,
+  serverTimestamp,
   setDoc,
   Timestamp,
   updateDoc,
@@ -203,9 +204,13 @@ export async function createRoom({
       order: [],
       revealIndex: 0,
       submittedCount: 0,
+      phaseStartedAt: null,
       phaseEndsAt: null,
       phaseDuration: 0,
       scores: { [hostUid]: 0 },
+      stats: {},
+      awards: [],
+      awardIndex: 0,
       settings: {
         answerTime: settings.answerTime ?? DEFAULT_ANSWER_TIME,
         guessTime: settings.guessTime ?? DEFAULT_GUESS_TIME,
@@ -347,7 +352,7 @@ export async function submitAnswerBatch({ code, uid, round, text }) {
 export async function submitGuesses({ code, uid, round, guesses }) {
   const guessRef = doc(guessesColRef(code), `${round}_${uid}`);
   const batch = writeBatch(getDb());
-  batch.set(guessRef, { round, guesses });
+  batch.set(guessRef, { round, guesses, submittedAt: serverTimestamp() });
   batch.update(roomDocRef(code), { submittedCount: increment(1) });
   await batch.commit();
 }
@@ -406,6 +411,10 @@ export async function runRoomTransaction(code, updater) {
 
 export async function takeOverHost(code, uid) {
   await updateDoc(roomDocRef(code), { host: uid });
+}
+
+export function getServerTimestamp() {
+  return serverTimestamp();
 }
 
 export function timestampAfterSeconds(seconds) {

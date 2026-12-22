@@ -1458,6 +1458,8 @@ body {
   margin-left: auto;
   display: flex;
   align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
   gap: 8px;
 }
 
@@ -1473,6 +1475,17 @@ body {
   border: 2px solid var(--ink);
   font-weight: 700;
   font-size: 0.85rem;
+}
+
+.speed-pill {
+  padding: 3px 9px;
+  border-radius: var(--radius-pill);
+  background: var(--cyan);
+  color: var(--ink);
+  border: 2px solid var(--ink);
+  font-weight: 700;
+  font-size: 0.85rem;
+  white-space: nowrap;
 }
 
 .score-value {
@@ -1821,6 +1834,1257 @@ body {
 }
 
 /* =========================================
+   Honorable Mentions — Full-Screen Takeovers & 6 Custom Themes
+   ========================================= */
+
+body.is-award-takeover .bg-stage {
+  opacity: 0;
+  transition: opacity 0.35s ease;
+}
+
+body.is-award-takeover .app-shell {
+  padding-top: 8px;
+  padding-bottom: 18px;
+}
+
+body.award-theme--open_book .brand__text {
+  color: var(--ink);
+  text-shadow: 0 2px 0 rgba(255, 255, 255, 0.7);
+}
+
+body.award-theme--speed_demon .brand__text {
+  color: #ffffff;
+  text-shadow: 2px 2px 0 var(--ink), -1px -1px 0 var(--ink);
+}
+
+.award-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  overflow: hidden;
+  pointer-events: none;
+  animation: awardBgFadeIn 0.45s ease both;
+}
+
+.awards-view {
+  min-height: 0;
+  gap: 12px;
+}
+
+.award-preview-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.award-phase-pill {
+  background: var(--ink);
+  color: var(--yellow);
+  border-color: var(--yellow);
+}
+
+.award-slide {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 10px;
+  padding: 2px 0 6px;
+}
+
+.award-header-block {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  animation: popIn 0.4s var(--spring) both;
+}
+
+.award-emoji-badge {
+  display: inline-grid;
+  place-items: center;
+  width: 58px;
+  height: 58px;
+  font-size: 2rem;
+  line-height: 1;
+  background: var(--surface-light);
+  border: 4px solid var(--ink);
+  border-radius: 50%;
+  box-shadow: 0 5px 0 var(--ink);
+}
+
+.award-title {
+  margin: 2px 0 0;
+  font-family: var(--font-display);
+  font-size: clamp(2rem, 8.2vw, 3.2rem);
+  line-height: 1;
+  letter-spacing: 0.02em;
+  color: var(--yellow);
+  -webkit-text-stroke: 2px var(--ink);
+  text-shadow: 0 6px 0 var(--ink);
+}
+
+.award-tagline {
+  margin: 0;
+  padding: 4px 14px;
+  border-radius: var(--radius-pill);
+  background: rgba(18, 8, 41, 0.72);
+  border: 2px solid rgba(255, 255, 255, 0.25);
+  color: #ffffff;
+  font-size: 0.92rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+}
+
+.award-drumroll {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  letter-spacing: 0.1em;
+  color: #ffffff;
+  text-shadow: 2px 2px 0 var(--ink);
+  animation: drumrollPulse 0.55s ease-in-out infinite alternate;
+  transition: opacity 0.25s ease, max-height 0.25s ease, margin 0.25s ease;
+  max-height: 40px;
+  overflow: hidden;
+}
+
+.award-slide.is-revealed .award-drumroll {
+  opacity: 0;
+  max-height: 0;
+  margin: -6px 0;
+  animation: none;
+}
+
+.award-stage {
+  position: relative;
+  width: 100%;
+  min-height: 196px;
+  display: grid;
+  place-items: center;
+  margin: 2px 0;
+}
+
+.award-avatar-frame {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 120px;
+  height: 120px;
+  padding: 10px;
+  border-radius: 28px;
+  background: var(--winner-color, var(--yellow));
+  border: 4px solid var(--ink);
+  box-shadow: 0 8px 0 var(--ink);
+}
+
+.award-avatar-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  overflow: visible;
+}
+
+.award-winner-card {
+  width: min(100%, 460px);
+  padding: 18px 20px;
+  border-radius: var(--radius-lg);
+  background: rgba(18, 8, 41, 0.88);
+  border: 4px solid var(--ink);
+  box-shadow: 7px 7px 0 var(--ink);
+  opacity: 0;
+  transform: translateY(20px) scale(0.9);
+  pointer-events: none;
+  transition: opacity 0.4s ease, transform 0.5s var(--spring);
+}
+
+.award-slide.is-revealed .award-winner-card {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  pointer-events: auto;
+}
+
+.award-winner-name {
+  margin: 0 0 6px;
+  font-family: var(--font-display);
+  font-size: clamp(1.9rem, 7.2vw, 2.7rem);
+  line-height: 1.05;
+  color: var(--yellow);
+  text-shadow: 3px 3px 0 var(--ink);
+  word-break: break-word;
+}
+
+.award-stat-line {
+  margin: 0;
+  font-size: 1.08rem;
+  font-weight: 700;
+  color: #ffffff;
+  line-height: 1.35;
+}
+
+/* -----------------------------------------
+   1. ⚡ SPEED DEMON — Comic Sonic Dash
+   ----------------------------------------- */
+.award-backdrop--speed_demon {
+  background: radial-gradient(circle at 50% 45%, #fff275 0%, #ff9b21 48%, #d4263b 100%);
+}
+
+.abg-speed-rays {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 220vmax;
+  height: 220vmax;
+  margin-left: -110vmax;
+  margin-top: -110vmax;
+  background: repeating-conic-gradient(
+    from 0deg,
+    rgba(255, 255, 255, 0.24) 0deg 8deg,
+    transparent 8deg 19deg
+  );
+  animation: spinFloat 24s linear infinite;
+}
+
+.abg-speed-streaks {
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.45) 50%, transparent 100%),
+    linear-gradient(90deg, transparent 0%, rgba(255, 230, 64, 0.5) 50%, transparent 100%),
+    linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.35) 50%, transparent 100%);
+  background-size: 42% 5px, 34% 4px, 50% 6px;
+  background-position: -50% 22%, -50% 68%, -50% 84%;
+  background-repeat: no-repeat;
+  animation: speedStreaks 1.2s linear infinite;
+}
+
+.abg-bolt {
+  position: absolute;
+  width: 54px;
+  height: 102px;
+  opacity: 0;
+  animation: boltFlash 2.2s ease-in-out infinite;
+}
+.abg-bolt--1 { top: 12%; left: 5%; transform: rotate(-14deg); animation-delay: 0s; }
+.abg-bolt--2 { top: 16%; right: 6%; transform: rotate(16deg) scale(0.9); animation-delay: 0.7s; }
+.abg-bolt--3 { bottom: 14%; left: 8%; transform: rotate(10deg) scale(0.8); animation-delay: 1.3s; }
+.abg-bolt--4 { bottom: 10%; right: 7%; transform: rotate(-12deg) scale(0.95); animation-delay: 0.35s; }
+
+.award-slide--speed_demon .award-title {
+  color: #ffffff;
+}
+
+.speed-teaser {
+  font-size: 4.2rem;
+  filter: drop-shadow(0 6px 0 var(--ink));
+  animation: teaserBounce 0.45s ease-in-out infinite alternate;
+}
+
+.award-slide.is-revealed .speed-teaser {
+  display: none;
+}
+
+.speed-runner {
+  position: relative;
+  display: grid;
+  place-items: center;
+  opacity: 0;
+  transform: translateX(-110vw) skewX(-22deg);
+}
+
+.award-slide.is-revealed .speed-runner {
+  animation: speedDashIn 0.62s cubic-bezier(0.2, 0.9, 0.25, 1.15) forwards;
+}
+
+.award-slide.is-revealed .award-avatar-frame--speed {
+  animation: speedBuzz 0.16s linear 0.65s infinite;
+  box-shadow: 0 9px 0 var(--ink), 0 0 28px rgba(255, 240, 90, 0.85);
+}
+
+.speed-ghost {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 10px;
+  border-radius: 30px;
+  pointer-events: none;
+  opacity: 0;
+}
+
+.speed-ghost--1 {
+  background: rgba(255, 230, 64, 0.6);
+  transform: translateX(-28px) skewX(-10deg);
+}
+.speed-ghost--2 {
+  background: rgba(255, 92, 43, 0.45);
+  transform: translateX(-56px) skewX(-16deg);
+}
+
+.award-slide.is-revealed .speed-ghost--1 {
+  animation: ghostTrailFade 0.9s ease-out forwards;
+}
+.award-slide.is-revealed .speed-ghost--2 {
+  animation: ghostTrailFade 0.75s ease-out forwards;
+}
+
+.speed-dust {
+  position: absolute;
+  bottom: -14px;
+  left: -46px;
+  width: 74px;
+  height: 40px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.award-slide.is-revealed .speed-dust {
+  animation: dustPuff 0.95s ease-out 0.4s forwards;
+}
+
+.speed-spark {
+  position: absolute;
+  font-size: 1.5rem;
+  color: #ffe640;
+  text-shadow: 2px 2px 0 var(--ink);
+  opacity: 0;
+  pointer-events: none;
+}
+.speed-spark--1 { top: -22px; right: -18px; }
+.speed-spark--2 { bottom: -10px; right: -26px; }
+.speed-spark--3 { top: -14px; left: -24px; }
+
+.award-slide.is-revealed .speed-spark--1 { animation: sparkPop 1.1s ease-in-out 0.7s infinite; }
+.award-slide.is-revealed .speed-spark--2 { animation: sparkPop 1.1s ease-in-out 1.05s infinite; }
+.award-slide.is-revealed .speed-spark--3 { animation: sparkPop 1.1s ease-in-out 1.4s infinite; }
+
+/* -----------------------------------------
+   2. 🕵️ MASTER OF MYSTERY — Noir Searchlight & Stealth
+   ----------------------------------------- */
+.award-backdrop--master_of_mystery {
+  background: radial-gradient(circle at 50% 24%, #1e2a50 0%, #0d1328 58%, #04060f 100%);
+}
+
+.abg-noir-vignette {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 50% 48%, transparent 30%, rgba(2, 4, 12, 0.72) 100%);
+}
+
+.abg-searchlight {
+  position: absolute;
+  bottom: -12%;
+  width: 58vw;
+  max-width: 440px;
+  height: 130vh;
+  background: linear-gradient(
+    to top,
+    rgba(255, 232, 122, 0.24) 0%,
+    rgba(255, 232, 122, 0.08) 55%,
+    transparent 100%
+  );
+  clip-path: polygon(42% 100%, 58% 100%, 100% 0%, 0% 0%);
+  transform-origin: 50% 100%;
+}
+
+.abg-searchlight--left {
+  left: -8%;
+  animation: searchlightLeft 5.8s ease-in-out infinite alternate;
+}
+
+.abg-searchlight--right {
+  right: -8%;
+  animation: searchlightRight 6.4s ease-in-out infinite alternate;
+}
+
+.abg-smoke {
+  position: absolute;
+  bottom: -60px;
+  width: 65vw;
+  height: 220px;
+  border-radius: 50%;
+  background: rgba(120, 146, 210, 0.14);
+  filter: blur(28px);
+}
+.abg-smoke--1 { left: -12%; animation: smokeDrift 11s ease-in-out infinite alternate; }
+.abg-smoke--2 { right: -12%; animation: smokeDrift 13s ease-in-out infinite alternate-reverse; }
+
+.abg-qmark {
+  position: absolute;
+  font-family: var(--font-display);
+  color: rgba(255, 230, 100, 0.12);
+  user-select: none;
+  animation: floatSlow 9s ease-in-out infinite alternate;
+}
+.abg-qmark--1 { font-size: 6rem; top: 14%; left: 9%; }
+.abg-qmark--2 { font-size: 4.5rem; top: 22%; right: 11%; animation-delay: -2s; }
+.abg-qmark--3 { font-size: 5rem; bottom: 18%; left: 14%; animation-delay: -4s; }
+.abg-qmark--4 { font-size: 7rem; bottom: 12%; right: 9%; animation-delay: -6s; }
+
+.mystery-spotlight-cone {
+  position: absolute;
+  top: -70px;
+  left: 50%;
+  width: 220px;
+  height: 310px;
+  transform: translateX(-50%) scaleX(0.35);
+  background: radial-gradient(ellipse at 50% 58%, rgba(255, 235, 130, 0.36) 0%, rgba(255, 235, 130, 0.08) 58%, transparent 78%);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.45s ease, transform 0.5s var(--spring);
+}
+
+.award-slide.is-revealed .mystery-spotlight-cone {
+  opacity: 1;
+  transform: translateX(-50%) scaleX(1.1);
+}
+
+.mystery-figure {
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+
+.award-avatar-frame--mystery {
+  background: #10162b;
+  transition: background 0.45s ease, box-shadow 0.45s ease;
+}
+
+.award-avatar-frame--mystery .award-avatar-svg {
+  filter: brightness(0);
+  transition: filter 0.55s ease;
+}
+
+.award-slide.is-revealed .award-avatar-frame--mystery {
+  background: var(--winner-color, var(--cyan));
+  box-shadow: 0 9px 0 var(--ink), 0 0 34px rgba(255, 230, 110, 0.48);
+  animation: mysteryStealth 3.2s ease-in-out 0.65s infinite;
+}
+
+.award-slide.is-revealed .award-avatar-frame--mystery .award-avatar-svg {
+  filter: brightness(1);
+}
+
+.mystery-q-overlay {
+  position: absolute;
+  font-family: var(--font-display);
+  font-size: 4rem;
+  color: var(--yellow);
+  -webkit-text-stroke: 2px var(--ink);
+  text-shadow: 0 4px 0 var(--ink);
+  animation: teaserBounce 0.65s ease-in-out infinite alternate;
+  transition: opacity 0.3s ease, transform 0.35s ease;
+}
+
+.award-slide.is-revealed .mystery-q-overlay {
+  opacity: 0;
+  transform: scale(1.5) translateY(-16px);
+  animation: none;
+}
+
+.mystery-wisp {
+  position: absolute;
+  font-family: var(--font-display);
+  font-size: 1.65rem;
+  color: #ffe66d;
+  text-shadow: 2px 2px 0 var(--ink);
+  opacity: 0;
+  pointer-events: none;
+}
+.mystery-wisp--1 { top: -8px; left: -24px; }
+.mystery-wisp--2 { top: 4px; right: -24px; }
+
+.award-slide.is-revealed .mystery-wisp--1 { animation: wispFloat 2.4s ease-out 0.7s infinite; }
+.award-slide.is-revealed .mystery-wisp--2 { animation: wispFloat 2.4s ease-out 1.8s infinite; }
+
+/* -----------------------------------------
+   3. 📖 OPEN BOOK — Sunny Pop-Up Storybook
+   ----------------------------------------- */
+.award-backdrop--open_book {
+  background: linear-gradient(175deg, #69dff2 0%, #c6f6ff 46%, #fff4cf 100%);
+}
+
+.abg-sun-halo {
+  position: absolute;
+  top: 44%;
+  left: 50%;
+  width: 520px;
+  height: 520px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 240, 140, 0.78) 0%, rgba(255, 240, 140, 0.2) 55%, transparent 72%);
+  animation: haloPulse 4s ease-in-out infinite alternate;
+}
+
+.abg-page {
+  position: absolute;
+  width: 66px;
+  height: 80px;
+  opacity: 0.7;
+  animation: pageFloat 9s ease-in-out infinite alternate;
+}
+.abg-page--1 { top: 14%; left: 7%; transform: rotate(-16deg); }
+.abg-page--2 { top: 20%; right: 8%; transform: rotate(14deg) scale(0.85); animation-delay: -3s; }
+.abg-page--3 { bottom: 14%; left: 10%; transform: rotate(10deg) scale(0.8); animation-delay: -6s; }
+
+.abg-quote {
+  position: absolute;
+  font-family: var(--font-display);
+  font-size: 7rem;
+  color: rgba(18, 8, 41, 0.08);
+  user-select: none;
+}
+.abg-quote--1 { top: 26%; left: 16%; }
+.abg-quote--2 { bottom: 12%; right: 12%; }
+
+.abg-spark {
+  position: absolute;
+  font-size: 2.2rem;
+  color: #ffb703;
+  animation: starTwinkle 2.4s ease-in-out infinite alternate;
+}
+.abg-spark--1 { top: 18%; right: 24%; }
+.abg-spark--2 { bottom: 24%; right: 16%; animation-delay: -1.1s; }
+
+.award-slide--open_book .award-title {
+  color: #ff7a2f;
+}
+
+.award-slide--open_book .award-drumroll {
+  color: var(--ink);
+  text-shadow: 0 2px 0 rgba(255, 255, 255, 0.8);
+}
+
+.popup-book-scene {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  min-height: 196px;
+  padding-bottom: 4px;
+}
+
+.popup-avatar-wrap {
+  position: relative;
+  z-index: 2;
+  opacity: 0;
+  transform: translateY(64px) scale(0.25);
+  transition: opacity 0.25s ease;
+}
+
+.award-slide.is-revealed .popup-avatar-wrap {
+  opacity: 1;
+  animation: bookPopupSpring 0.65s var(--spring) 0.15s forwards, bookHappyBob 2.2s ease-in-out 0.9s infinite;
+}
+
+.comic-book {
+  position: relative;
+  width: 176px;
+  height: 54px;
+  margin-top: -12px;
+  perspective: 700px;
+}
+
+.comic-book__page {
+  position: absolute;
+  bottom: 0;
+  width: 86px;
+  height: 46px;
+  background: #fffdf5;
+  border: 3.5px solid var(--ink);
+  box-shadow: 0 5px 0 var(--ink);
+  transition: transform 0.55s var(--spring);
+}
+
+.comic-book__page--left {
+  left: 4px;
+  border-radius: 10px 4px 4px 12px;
+  transform-origin: right bottom;
+  transform: rotate(0deg) scaleX(0.4);
+}
+
+.comic-book__page--right {
+  right: 4px;
+  border-radius: 4px 10px 12px 4px;
+  transform-origin: left bottom;
+  transform: rotate(0deg) scaleX(0.4);
+}
+
+.award-slide.is-revealed .comic-book__page--left {
+  transform: rotate(-14deg) scaleX(1);
+}
+
+.award-slide.is-revealed .comic-book__page--right {
+  transform: rotate(14deg) scaleX(1);
+}
+
+.comic-book__spine {
+  position: absolute;
+  bottom: -2px;
+  left: 50%;
+  width: 16px;
+  height: 48px;
+  transform: translateX(-50%);
+  background: #ff7a2f;
+  border: 3px solid var(--ink);
+  border-radius: 6px;
+}
+
+.comic-book__cover {
+  position: absolute;
+  inset: 0;
+  margin: 0 auto;
+  width: 112px;
+  height: 54px;
+  display: grid;
+  place-items: center;
+  background: #ff7a2f;
+  border: 4px solid var(--ink);
+  border-radius: 12px;
+  box-shadow: 0 6px 0 var(--ink);
+  transform-origin: left center;
+  transition: transform 0.55s var(--spring), opacity 0.35s ease;
+}
+
+.comic-book__emblem {
+  font-size: 1.7rem;
+}
+
+.award-slide.is-revealed .comic-book__cover {
+  transform: rotateY(-145deg) scale(0.75);
+  opacity: 0;
+}
+
+.book-orbit {
+  position: absolute;
+  display: inline-grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--lime);
+  color: var(--ink);
+  border: 2.5px solid var(--ink);
+  box-shadow: 0 3px 0 var(--ink);
+  font-weight: 700;
+  font-size: 0.95rem;
+  opacity: 0;
+}
+.book-orbit--1 { top: -12px; left: -24px; }
+.book-orbit--2 { top: -22px; right: -14px; background: var(--yellow); }
+.book-orbit--3 { bottom: 16px; right: -28px; }
+
+.award-slide.is-revealed .book-orbit--1 { animation: orbitPop 2.2s ease-in-out 0.6s infinite; }
+.award-slide.is-revealed .book-orbit--2 { animation: orbitPop 2.2s ease-in-out 1.0s infinite; }
+.award-slide.is-revealed .book-orbit--3 { animation: orbitPop 2.2s ease-in-out 1.4s infinite; }
+
+/* -----------------------------------------
+   4. 🎭 THE USUAL SUSPECT — Police Lineup & Mugshot Flash
+   ----------------------------------------- */
+.award-backdrop--usual_suspect {
+  background: linear-gradient(180deg, #3c465d 0%, #272f42 100%);
+}
+
+.abg-lineup-chart {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-evenly;
+  padding: 64px 0 18px;
+}
+
+.abg-lineup-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  padding: 0 14px 3px;
+  border-bottom: 2px solid rgba(255, 255, 255, 0.16);
+}
+
+.abg-lineup-mark {
+  font-family: var(--font-display);
+  font-size: 0.85rem;
+  letter-spacing: 0.06em;
+  color: rgba(255, 255, 255, 0.32);
+}
+
+.abg-siren {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 55vw;
+  opacity: 0;
+}
+
+.abg-siren--red {
+  left: -10%;
+  background: radial-gradient(circle at 0% 35%, rgba(255, 42, 75, 0.55) 0%, transparent 68%);
+  animation: sirenPulse 1.6s ease-in-out infinite;
+}
+
+.abg-siren--blue {
+  right: -10%;
+  background: radial-gradient(circle at 100% 35%, rgba(44, 128, 255, 0.55) 0%, transparent 68%);
+  animation: sirenPulse 1.6s ease-in-out 0.8s infinite;
+}
+
+.abg-camera-flash {
+  position: absolute;
+  inset: 0;
+  background: #ffffff;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.award-backdrop--usual_suspect.is-revealed .abg-camera-flash {
+  animation: cameraFlash 0.42s ease-out forwards;
+}
+
+.award-slide--usual_suspect .award-title {
+  color: #ff5c77;
+}
+
+.suspect-teaser {
+  font-size: 4rem;
+  filter: drop-shadow(0 6px 0 var(--ink));
+  animation: teaserBounce 0.6s ease-in-out infinite alternate;
+}
+
+.award-slide.is-revealed .suspect-teaser {
+  display: none;
+}
+
+.mugshot-polaroid {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 16px 22px 14px;
+  background: var(--surface-light);
+  border: 4px solid var(--ink);
+  border-radius: 18px;
+  box-shadow: 8px 8px 0 var(--ink);
+  opacity: 0;
+  transform: translateY(-40px) scale(0.85);
+}
+
+.award-slide.is-revealed .mugshot-polaroid {
+  animation: mugshotSnap 0.52s var(--spring) forwards;
+}
+
+.mugshot-subject {
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+
+.award-slide.is-revealed .award-avatar-frame--suspect {
+  animation: suspectWobble 2s ease-in-out 0.55s infinite;
+}
+
+.mugshot-sweat {
+  position: absolute;
+  top: 2px;
+  right: -18px;
+  width: 24px;
+  height: 34px;
+  opacity: 0;
+}
+
+.award-slide.is-revealed .mugshot-sweat {
+  animation: sweatDrip 1.8s ease-in-out 0.6s infinite;
+}
+
+.mugshot-placard {
+  padding: 6px 18px;
+  background: var(--ink);
+  border: 3px solid #ffffff;
+  outline: 2.5px solid var(--ink);
+  border-radius: 8px;
+  box-shadow: 0 3px 0 rgba(18, 8, 41, 0.35);
+}
+
+.mugshot-placard__text {
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  letter-spacing: 0.1em;
+  color: #ffffff;
+}
+
+/* -----------------------------------------
+   5. 🧠 MIND READER — Psychic Levitation & Telepathic Waves
+   ----------------------------------------- */
+.award-backdrop--mind_reader {
+  background: radial-gradient(circle at 50% 42%, #591ba8 0%, #24094f 56%, #0f0424 100%);
+}
+
+.abg-aurora {
+  position: absolute;
+  inset: -20%;
+  background:
+    radial-gradient(circle at 25% 30%, rgba(255, 61, 154, 0.32) 0%, transparent 45%),
+    radial-gradient(circle at 78% 68%, rgba(52, 229, 255, 0.28) 0%, transparent 48%);
+  animation: floatSlow 10s ease-in-out infinite alternate;
+}
+
+.abg-telepathy-ring {
+  position: absolute;
+  top: 48%;
+  left: 50%;
+  width: 140px;
+  height: 140px;
+  margin-left: -70px;
+  margin-top: -70px;
+  border-radius: 50%;
+  border: 3px solid rgba(52, 229, 255, 0.5);
+  box-shadow: 0 0 18px rgba(52, 229, 255, 0.3);
+  opacity: 0;
+  animation: telepathyExpand 3.6s ease-out infinite;
+}
+.abg-telepathy-ring--2 { animation-delay: 0.9s; }
+.abg-telepathy-ring--3 { animation-delay: 1.8s; }
+.abg-telepathy-ring--4 { animation-delay: 2.7s; }
+
+.abg-star {
+  position: absolute;
+  color: #9bf6ff;
+  font-size: 1.5rem;
+  animation: starTwinkle 2.2s ease-in-out infinite alternate;
+}
+.abg-star--1 { top: 14%; left: 12%; }
+.abg-star--2 { top: 20%; right: 15%; animation-delay: -0.6s; }
+.abg-star--3 { top: 55%; left: 8%; animation-delay: -1.2s; }
+.abg-star--4 { bottom: 18%; right: 12%; animation-delay: -1.8s; }
+.abg-star--5 { bottom: 24%; left: 18%; animation-delay: -0.9s; }
+.abg-star--6 { top: 36%; right: 8%; animation-delay: -1.5s; }
+
+.award-slide--mind_reader .award-title {
+  color: var(--cyan);
+}
+
+.psychic-teaser {
+  font-size: 4rem;
+  filter: drop-shadow(0 0 18px rgba(52, 229, 255, 0.7));
+  animation: teaserBounce 0.65s ease-in-out infinite alternate;
+}
+
+.award-slide.is-revealed .psychic-teaser {
+  display: none;
+}
+
+.psychic-levitator {
+  position: relative;
+  display: grid;
+  place-items: center;
+  opacity: 0;
+  transform: translateY(34px) scale(0.75);
+}
+
+.award-slide.is-revealed .psychic-levitator {
+  animation: psychicRise 0.6s var(--spring) forwards, psychicFloat 2.8s ease-in-out 0.65s infinite;
+}
+
+.psychic-aura {
+  position: absolute;
+  width: 170px;
+  height: 170px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(52, 229, 255, 0.55) 0%, rgba(196, 77, 255, 0.35) 50%, transparent 72%);
+  filter: blur(8px);
+  animation: haloPulse 2s ease-in-out infinite alternate;
+}
+
+.psychic-pulse {
+  position: absolute;
+  width: 132px;
+  height: 132px;
+  border-radius: 50%;
+  border: 3px solid var(--cyan);
+  opacity: 0;
+}
+
+.award-slide.is-revealed .psychic-pulse--1 { animation: psychicPulseOut 2.2s ease-out 0.4s infinite; }
+.award-slide.is-revealed .psychic-pulse--2 { animation: psychicPulseOut 2.2s ease-out 1.5s infinite; }
+
+.award-avatar-frame--psychic {
+  box-shadow: 0 10px 0 var(--ink), 0 0 28px rgba(52, 229, 255, 0.7);
+}
+
+.psychic-orb {
+  position: absolute;
+  font-size: 1.4rem;
+  color: #ffffff;
+  text-shadow: 0 0 10px var(--cyan), 2px 2px 0 var(--ink);
+}
+.psychic-orb--1 { top: -18px; left: -24px; animation: orbitPop 2.4s ease-in-out infinite; }
+.psychic-orb--2 { top: -12px; right: -26px; animation: orbitPop 2.4s ease-in-out 0.8s infinite; }
+.psychic-orb--3 { bottom: -16px; left: 50%; transform: translateX(-50%); animation: orbitPop 2.4s ease-in-out 1.6s infinite; }
+
+/* -----------------------------------------
+   6. 💞 BIGGEST FAN — Pop-Star Fanclub Heart Stream
+   ----------------------------------------- */
+.award-backdrop--biggest_fan {
+  background: radial-gradient(circle at 50% 42%, #ff8cc8 0%, #ff4696 54%, #c91e67 100%);
+}
+
+.abg-fan-rays {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 220vmax;
+  height: 220vmax;
+  margin-left: -110vmax;
+  margin-top: -110vmax;
+  background: repeating-conic-gradient(
+    from 0deg,
+    rgba(255, 255, 255, 0.16) 0deg 12deg,
+    transparent 12deg 24deg
+  );
+  animation: spinFloat 30s linear infinite;
+}
+
+.abg-heart {
+  position: absolute;
+  bottom: -48px;
+  font-size: 2rem;
+  color: rgba(255, 255, 255, 0.75);
+  animation: heartRise 6.5s linear infinite;
+}
+.abg-heart--1 { left: 8%; animation-delay: 0s; font-size: 2.2rem; }
+.abg-heart--2 { left: 22%; animation-delay: -1.4s; font-size: 1.7rem; }
+.abg-heart--3 { left: 38%; animation-delay: -3.1s; font-size: 2rem; }
+.abg-heart--4 { left: 54%; animation-delay: -0.7s; font-size: 1.6rem; color: var(--yellow); }
+.abg-heart--5 { left: 70%; animation-delay: -2.5s; font-size: 2.1rem; }
+.abg-heart--6 { left: 84%; animation-delay: -4.2s; font-size: 1.9rem; }
+.abg-heart--7 { left: 92%; animation-delay: -5.4s; font-size: 1.5rem; color: var(--yellow); }
+
+.award-slide--biggest_fan .award-title {
+  color: #fff6a8;
+}
+
+.fan-teaser {
+  font-size: 4rem;
+  filter: drop-shadow(0 6px 0 var(--ink));
+  animation: teaserBounce 0.55s ease-in-out infinite alternate;
+}
+
+.award-slide.is-revealed .fan-teaser {
+  display: none;
+}
+
+.fanclub-duo {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  max-width: 460px;
+  opacity: 0;
+  transform: scale(0.84);
+  transition: opacity 0.35s ease, transform 0.5s var(--spring);
+}
+
+.award-slide.is-revealed .fanclub-duo {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.fanclub-fan {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.award-slide.is-revealed .award-avatar-frame--fan {
+  animation: fanExcitedBounce 0.9s var(--spring) infinite;
+}
+
+.fanclub-heart-stream {
+  position: relative;
+  width: 98px;
+  height: 92px;
+  flex-shrink: 0;
+}
+
+.stream-heart {
+  position: absolute;
+  left: 0;
+  top: 52%;
+  font-size: 1.4rem;
+  opacity: 0;
+}
+
+.award-slide.is-revealed .stream-heart--1 { animation: heartStreamArc 1.8s linear 0s infinite; }
+.award-slide.is-revealed .stream-heart--2 { animation: heartStreamArcLow 1.8s linear 0.45s infinite; }
+.award-slide.is-revealed .stream-heart--3 { animation: heartStreamArc 1.8s linear 0.9s infinite; }
+.award-slide.is-revealed .stream-heart--4 { animation: heartStreamArcLow 1.8s linear 1.35s infinite; }
+
+.fanclub-vip {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.fanclub-vip__crown {
+  padding: 2px 10px;
+  border-radius: var(--radius-pill);
+  background: var(--yellow);
+  color: var(--ink);
+  border: 2.5px solid var(--ink);
+  box-shadow: 0 3px 0 var(--ink);
+  font-family: var(--font-display);
+  font-size: 0.78rem;
+  letter-spacing: 0.08em;
+}
+
+.award-avatar-frame--vip {
+  width: 100px;
+  height: 100px;
+  border-radius: 50%;
+  background: var(--vip-color, var(--yellow));
+  outline: 4px solid var(--yellow);
+  box-shadow: 0 7px 0 var(--ink), 0 0 24px rgba(255, 230, 64, 0.7);
+}
+
+.award-slide.is-revealed .award-avatar-frame--vip {
+  animation: vipBob 2.1s ease-in-out infinite;
+}
+
+.fanclub-vip__name {
+  padding: 2px 10px;
+  border-radius: var(--radius-pill);
+  background: var(--ink);
+  color: #ffffff;
+  font-weight: 700;
+  font-size: 0.85rem;
+  max-width: 112px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Award Keyframes */
+@keyframes awardBgFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes drumrollPulse {
+  from { opacity: 0.65; transform: scale(0.97); }
+  to { opacity: 1; transform: scale(1.03); }
+}
+
+@keyframes teaserBounce {
+  from { transform: translateY(0) scale(0.95); }
+  to { transform: translateY(-10px) scale(1.08); }
+}
+
+@keyframes speedStreaks {
+  from { background-position: -60% 22%, -80% 68%, -50% 84%; }
+  to { background-position: 170% 22%, 190% 68%, 160% 84%; }
+}
+
+@keyframes boltFlash {
+  0%, 72%, 100% { opacity: 0; transform: scale(0.85); }
+  78%, 86% { opacity: 0.95; transform: scale(1.06); }
+  92% { opacity: 0.25; }
+}
+
+@keyframes speedDashIn {
+  0% { opacity: 0; transform: translateX(-110vw) skewX(-24deg); }
+  12% { opacity: 1; }
+  74% { opacity: 1; transform: translateX(20px) skewX(12deg) scaleX(0.92) scaleY(1.08); }
+  88% { opacity: 1; transform: translateX(-6px) skewX(-4deg) scaleX(1.04) scaleY(0.96); }
+  100% { opacity: 1; transform: translateX(0) skewX(0deg) scale(1); }
+}
+
+@keyframes speedBuzz {
+  0%, 100% { transform: translate(0, 0) rotate(0deg); }
+  25% { transform: translate(-2px, -1px) rotate(-1.4deg); }
+  50% { transform: translate(2px, 1px) rotate(1.4deg); }
+  75% { transform: translate(-1px, 1px) rotate(-0.8deg); }
+}
+
+@keyframes ghostTrailFade {
+  0% { opacity: 0.8; }
+  65% { opacity: 0.55; }
+  100% { opacity: 0; transform: translateX(0) skewX(0deg); }
+}
+
+@keyframes dustPuff {
+  0% { opacity: 0; transform: scale(0.3) translate(16px, 4px); }
+  35% { opacity: 0.95; transform: scale(1.1) translate(-6px, -6px); }
+  100% { opacity: 0; transform: scale(1.45) translate(-30px, -18px); }
+}
+
+@keyframes sparkPop {
+  0%, 100% { opacity: 0; transform: scale(0.4) rotate(0deg); }
+  45% { opacity: 1; transform: scale(1.15) rotate(18deg); }
+  80% { opacity: 0; transform: scale(0.8) translateY(-10px); }
+}
+
+@keyframes searchlightLeft {
+  from { transform: rotate(-28deg); }
+  to { transform: rotate(22deg); }
+}
+
+@keyframes searchlightRight {
+  from { transform: rotate(26deg); }
+  to { transform: rotate(-24deg); }
+}
+
+@keyframes smokeDrift {
+  from { transform: translateX(-20px) scale(1); }
+  to { transform: translateX(35px) scale(1.12); }
+}
+
+@keyframes mysteryStealth {
+  0%, 100% { opacity: 1; transform: translateY(0) rotate(-2deg); }
+  35% { opacity: 0.44; transform: translateY(-6px) rotate(3deg); }
+  65% { opacity: 0.95; transform: translateY(-2px) rotate(-3deg); }
+}
+
+@keyframes wispFloat {
+  0% { opacity: 0; transform: translateY(8px) scale(0.7); }
+  35% { opacity: 0.95; }
+  100% { opacity: 0; transform: translateY(-34px) scale(1.15); }
+}
+
+@keyframes haloPulse {
+  from { transform: translate(-50%, -50%) scale(0.95); opacity: 0.85; }
+  to { transform: translate(-50%, -50%) scale(1.07); opacity: 1; }
+}
+
+@keyframes pageFloat {
+  from { transform: translateY(0) rotate(-14deg); }
+  to { transform: translateY(-22px) rotate(10deg); }
+}
+
+@keyframes bookPopupSpring {
+  0% { transform: translateY(64px) scale(0.25); }
+  70% { transform: translateY(-14px) scale(1.08); }
+  100% { transform: translateY(0) scale(1); }
+}
+
+@keyframes bookHappyBob {
+  0%, 100% { transform: translateY(0) rotate(-2deg); }
+  50% { transform: translateY(-8px) rotate(2deg); }
+}
+
+@keyframes orbitPop {
+  0%, 100% { opacity: 0.45; transform: scale(0.85) translateY(0); }
+  50% { opacity: 1; transform: scale(1.12) translateY(-8px); }
+}
+
+@keyframes sirenPulse {
+  0%, 100% { opacity: 0.12; }
+  50% { opacity: 0.85; }
+}
+
+@keyframes cameraFlash {
+  0% { opacity: 0.96; }
+  100% { opacity: 0; }
+}
+
+@keyframes mugshotSnap {
+  0% { opacity: 0; transform: translateY(-40px) scale(0.82) rotate(4deg); }
+  65% { opacity: 1; transform: translateY(6px) scale(1.04) rotate(-4deg); }
+  100% { opacity: 1; transform: translateY(0) scale(1) rotate(-2.5deg); }
+}
+
+@keyframes suspectWobble {
+  0%, 100% { transform: rotate(0deg) translateX(0); }
+  20% { transform: rotate(-4deg) translateX(-4px); }
+  45% { transform: rotate(4deg) translateX(4px); }
+  65% { transform: rotate(-2deg) translateX(-2px); }
+}
+
+@keyframes sweatDrip {
+  0% { opacity: 0; transform: translateY(-8px) scale(0.7); }
+  25% { opacity: 1; transform: translateY(0) scale(1); }
+  85% { opacity: 1; transform: translateY(16px) scale(0.95); }
+  100% { opacity: 0; transform: translateY(24px) scale(0.8); }
+}
+
+@keyframes telepathyExpand {
+  0% { transform: scale(0.6); opacity: 0.72; }
+  100% { transform: scale(7.5); opacity: 0; }
+}
+
+@keyframes starTwinkle {
+  from { opacity: 0.25; transform: scale(0.8); }
+  to { opacity: 1; transform: scale(1.25); }
+}
+
+@keyframes psychicRise {
+  0% { opacity: 0; transform: translateY(34px) scale(0.72); }
+  100% { opacity: 1; transform: translateY(-6px) scale(1); }
+}
+
+@keyframes psychicFloat {
+  0%, 100% { transform: translateY(-6px); }
+  50% { transform: translateY(-20px); }
+}
+
+@keyframes psychicPulseOut {
+  0% { transform: scale(0.95); opacity: 0.85; }
+  100% { transform: scale(2.1); opacity: 0; }
+}
+
+@keyframes heartRise {
+  0% { transform: translateY(0) scale(0.75) rotate(-10deg); opacity: 0; }
+  15% { opacity: 0.85; }
+  85% { opacity: 0.75; }
+  100% { transform: translateY(-115vh) scale(1.15) rotate(14deg); opacity: 0; }
+}
+
+@keyframes fanExcitedBounce {
+  0%, 100% { transform: translateY(0) scale(1) rotate(-3deg); }
+  40% { transform: translateY(-14px) scale(1.06, 0.95) rotate(5deg); }
+  65% { transform: translateY(0) scale(0.95, 1.05) rotate(-2deg); }
+}
+
+@keyframes heartStreamArc {
+  0% { opacity: 0; transform: translate(0px, 6px) scale(0.6); }
+  15% { opacity: 1; transform: translate(12px, -10px) scale(0.95); }
+  50% { opacity: 1; transform: translate(40px, -28px) scale(1.12); }
+  85% { opacity: 1; transform: translate(66px, -10px) scale(0.95); }
+  100% { opacity: 0; transform: translate(78px, 4px) scale(0.65); }
+}
+
+@keyframes heartStreamArcLow {
+  0% { opacity: 0; transform: translate(0px, 10px) scale(0.55); }
+  15% { opacity: 1; transform: translate(12px, 0px) scale(0.9); }
+  50% { opacity: 1; transform: translate(40px, -12px) scale(1.05); }
+  85% { opacity: 1; transform: translate(66px, 0px) scale(0.9); }
+  100% { opacity: 0; transform: translate(78px, 10px) scale(0.6); }
+}
+
+@keyframes vipBob {
+  0%, 100% { transform: translateY(0) rotate(-2deg); }
+  50% { transform: translateY(-7px) rotate(2deg); }
+}
+
+@media (max-width: 480px) {
+  .award-avatar-frame {
+    width: 108px;
+    height: 108px;
+    border-radius: 26px;
+  }
+  .award-avatar-frame--vip {
+    width: 86px;
+    height: 86px;
+    border-radius: 50%;
+  }
+  .fanclub-heart-stream {
+    width: 64px;
+  }
+}
+
+/* =========================================
    Reduced Motion Preference
    ========================================= */
 
@@ -1834,7 +3098,18 @@ body {
   }
   .bg-blob,
   .bg-shape,
-  .timer--danger {
+  .timer--danger,
+  .abg-speed-rays,
+  .abg-speed-streaks,
+  .abg-bolt,
+  .abg-searchlight,
+  .abg-smoke,
+  .abg-qmark,
+  .abg-page,
+  .abg-siren,
+  .abg-telepathy-ring,
+  .abg-fan-rays,
+  .abg-heart {
     animation: none !important;
   }
   .prompt-card {

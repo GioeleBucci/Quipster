@@ -6,6 +6,7 @@ import {
 } from '../firebase.js';
 import { advanceRevealStep, endGameEarly } from '../host.js';
 import { t } from '../i18n.js';
+import { computeRevealState } from '../scoring.js';
 import { playFlip, playPoint, playPop } from '../sound.js';
 import { isHost, state } from '../state.js';
 import {
@@ -56,58 +57,14 @@ export function mountRevealView(container) {
 
   function computeRevealScoring(revealIndex) {
     const room = state.room;
-    const order = room.order || [];
-    const authorByAnswer = state.roundData.authorsByAnswerId;
-    const guessesByUid = state.roundData.guessesByUid;
-
-    const perCardWinners = new Map();
-    for (const ansId of order) perCardWinners.set(ansId, new Set());
-
-    const roundEarned = new Map();
-    const unrevealedPoints = new Map();
-    const currentCardPoints = new Map();
-
-    const orderIndexMap = new Map(order.map((id, idx) => [id, idx]));
-
-    for (const [guesserUid, guessMap] of guessesByUid.entries()) {
-      const usedTargets = new Set();
-      for (const [ansId, guessedUid] of Object.entries(guessMap || {})) {
-        const cardIdx = orderIndexMap.get(ansId);
-        if (cardIdx === undefined) continue;
-        const realAuthor = authorByAnswer.get(ansId);
-        if (!realAuthor || realAuthor === guesserUid || guessedUid === guesserUid) continue;
-        if (usedTargets.has(guessedUid)) continue;
-        usedTargets.add(guessedUid);
-
-        if (realAuthor === guessedUid) {
-          perCardWinners.get(ansId).add(guesserUid);
-          roundEarned.set(guesserUid, (roundEarned.get(guesserUid) || 0) + POINTS_PER_CORRECT_GUESS);
-          if (cardIdx > revealIndex) {
-            unrevealedPoints.set(
-              guesserUid,
-              (unrevealedPoints.get(guesserUid) || 0) + POINTS_PER_CORRECT_GUESS
-            );
-          } else if (cardIdx === revealIndex) {
-            currentCardPoints.set(
-              guesserUid,
-              (currentCardPoints.get(guesserUid) || 0) + POINTS_PER_CORRECT_GUESS
-            );
-          }
-        }
-      }
-    }
-
-    const scoresAfter = new Map();
-    const scoresBefore = new Map();
-    for (const p of state.players) {
-      const total = room.scores?.[p.uid] ?? 0;
-      const after = Math.max(0, total - (unrevealedPoints.get(p.uid) || 0));
-      const before = Math.max(0, after - (currentCardPoints.get(p.uid) || 0));
-      scoresAfter.set(p.uid, after);
-      scoresBefore.set(p.uid, before);
-    }
-
-    return { perCardWinners, scoresBefore, scoresAfter, currentCardPoints, roundEarned };
+    return computeRevealState({
+      authors: state.roundData.authors,
+      guesses: state.roundData.guesses,
+      order: room.order || [],
+      players: state.players,
+      roomScores: room.scores || {},
+      revealIndex
+    });
   }
 
   function renderHostControls(isScoreboardStep) {
@@ -123,10 +80,10 @@ export function mountRevealView(container) {
     let nextDescription = t('reveal.nextAnswer');
     if (isScoreboardStep) {
       nextDescription = isLastRound
-        ? t('reveal.finalPodium')
+        ? t('reveal.honorableMentions')
         : t('reveal.startNextRound', { round: room.round + 1 });
     } else if (isLastCard) {
-      nextDescription = isLastRound ? t('reveal.finalPodium') : t('reveal.roundScoreboard');
+      nextDescription = isLastRound ? t('reveal.honorableMentions') : t('reveal.roundScoreboard');
     }
 
     const nextBtn = el(
@@ -210,6 +167,8 @@ export function mountRevealView(container) {
     const board = el('ol', { className: 'scoreboard-list' });
     for (const { player: p, score, rank } of ranked) {
       const delta = scoring.roundEarned.get(p.uid) || 0;
+      const speedBonus = scoring.speedBonusByUid.get(p.uid) || 0;
+      const speedRank = scoring.speedRankByUid.get(p.uid) || null;
       const row = el(
         'li',
         { className: `scoreboard-row ${rank === 1 ? 'is-leader' : ''} pop-in` },
@@ -218,6 +177,13 @@ export function mountRevealView(container) {
         el(
           'div',
           { className: 'scoreboard-row__scores' },
+          speedBonus > 0
+            ? el(
+                'span',
+                { className: 'speed-pill', title: t('reveal.speedBonusTitle') },
+                t('reveal.speedBonus', { rank: speedRank, pts: speedBonus })
+              )
+            : null,
           delta > 0 ? el('span', { className: 'delta-pill' }, `+${delta}`) : null,
           el('span', { className: 'score-value' }, `${score}`)
         )
@@ -447,6 +413,7 @@ export function mountRevealView(container) {
       state.roundData.answersById = new Map(answers.map((a) => [a.id, a]));
       state.roundData.answersLoaded = true;
 
+      state.roundData.authors = authors;
       state.roundData.authorsByAnswerId = new Map();
       state.roundData.authorsByUid = new Map();
       for (const a of authors) {
@@ -456,6 +423,7 @@ export function mountRevealView(container) {
         }
       }
 
+      state.roundData.guesses = guesses;
       state.roundData.guessesByUid = new Map();
       for (const g of guesses) {
         state.roundData.guessesByUid.set(g.uid, g.guesses || {});

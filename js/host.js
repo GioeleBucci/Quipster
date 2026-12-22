@@ -3,14 +3,14 @@ import {
   DEFAULT_ANSWER_TIME,
   DEFAULT_GUESS_TIME,
   DEFAULT_LANGUAGE,
-  MIN_PLAYERS,
-  POINTS_PER_CORRECT_GUESS
+  MIN_PLAYERS
 } from './constants.js';
 import {
   createRoom,
   fetchRoundAnswers,
   fetchRoundAuthors,
   fetchRoundGuesses,
+  getServerTimestamp,
   runRoomTransaction,
   subscribeRoundAnswers,
   subscribeRoundAuthors,
@@ -19,7 +19,9 @@ import {
   timestampToMillis,
   updateRoomFields
 } from './firebase.js';
+import { accumulateRoundStats, selectHonorableMentions } from './awards.js';
 import { normalizeLanguage, t } from './i18n.js';
+import { computeRoundScoring } from './scoring.js';
 import {
   enterRoom,
   getMe,
@@ -181,7 +183,8 @@ function checkGuessingComplete() {
   if (totalPlayers === 0) return;
 
   const guesserUids = new Set(liveGuesses.map((g) => g.uid));
-  if (guesserUids.size >= totalPlayers) {
+  const allTimestampsResolved = liveGuesses.every((g) => g.submittedAt != null);
+  if (guesserUids.size >= totalPlayers && allTimestampsResolved) {
     advanceFromGuessing().catch(console.error);
   }
 }
@@ -270,7 +273,7 @@ export function syncHostController() {
     return;
   }
 
-  if (room.phase === 'reveal') {
+  if (room.phase === 'reveal' || room.phase === 'awards') {
     if (activeKey) clearHostSubscriptions();
     return;
   }
@@ -323,7 +326,11 @@ export async function startGame() {
         revealIndex: 0,
         submittedCount: 0,
         scores,
+        stats: {},
+        awards: [],
+        awardIndex: 0,
         phaseDuration: answerTime,
+        phaseStartedAt: getServerTimestamp(),
         phaseEndsAt: timestampAfterSeconds(answerTime)
       };
     });
@@ -352,6 +359,7 @@ export async function advanceFromAnswering() {
           revealIndex: 0,
           submittedCount: 0,
           phaseDuration: 0,
+          phaseStartedAt: null,
           phaseEndsAt: null
         };
       }
@@ -363,6 +371,7 @@ export async function advanceFromAnswering() {
         revealIndex: 0,
         submittedCount: 0,
         phaseDuration: guessTime,
+        phaseStartedAt: getServerTimestamp(),
         phaseEndsAt: timestampAfterSeconds(guessTime)
       };
     });
@@ -370,45 +379,10 @@ export async function advanceFromAnswering() {
 }
 
 /**
- * Pure deterministic round-point calculation.
- * Enforces each player name used at most once per guesser, and ignores self-guesses.
+ * Pure deterministic round-point calculation (delegated to shared js/scoring.js).
  */
-export function computeRoundPoints(authors, guesses, validAnswerIds) {
-  const validSet = new Set(validAnswerIds);
-  const authorByAnswer = new Map();
-  for (const a of authors) {
-    if (a.answerId && a.uid) {
-      authorByAnswer.set(a.answerId, a.uid);
-    }
-  }
-
-  const earnedByUid = new Map();
-  for (const gDoc of guesses) {
-    const guesserUid = gDoc.uid;
-    const guessMap = gDoc.guesses && typeof gDoc.guesses === 'object' ? gDoc.guesses : {};
-    const usedTargets = new Set();
-    let points = 0;
-
-    for (const [answerId, guessedUid] of Object.entries(guessMap)) {
-      if (!validSet.has(answerId)) continue;
-      if (typeof guessedUid !== 'string' || !guessedUid) continue;
-      const realAuthor = authorByAnswer.get(answerId);
-      if (!realAuthor) continue;
-      // Never allow scoring on your own answer or assigning yourself.
-      if (realAuthor === guesserUid || guessedUid === guesserUid) continue;
-      // Enforce each guessed name used at most once.
-      if (usedTargets.has(guessedUid)) continue;
-      usedTargets.add(guessedUid);
-
-      if (realAuthor === guessedUid) {
-        points += POINTS_PER_CORRECT_GUESS;
-      }
-    }
-
-    earnedByUid.set(guesserUid, points);
-  }
-
-  return earnedByUid;
+export function computeRoundPoints(authors, guesses, validAnswerIds, playerCount = 0) {
+  return computeRoundScoring({ authors, guesses, validAnswerIds, playerCount }).totalEarnedByUid;
 }
 
 export async function advanceFromGuessing() {
@@ -427,7 +401,7 @@ export async function advanceFromGuessing() {
         return null;
       }
 
-      const earned = computeRoundPoints(authors, guesses, room.order || []);
+      const earned = computeRoundPoints(authors, guesses, room.order || [], state.players.length);
       const nextScores = { ...(room.scores || {}) };
       for (const p of state.players) {
         if (typeof nextScores[p.uid] !== 'number') nextScores[p.uid] = 0;
@@ -436,12 +410,23 @@ export async function advanceFromGuessing() {
         nextScores[uid] = (nextScores[uid] || 0) + pts;
       }
 
+      const nextStats = accumulateRoundStats(room.stats, {
+        authors,
+        guesses,
+        validAnswerIds: room.order || [],
+        players: state.players,
+        phaseStartedAt: room.phaseStartedAt,
+        phaseDurationSec: room.phaseDuration
+      });
+
       return {
         phase: 'reveal',
         revealIndex: 0,
         submittedCount: 0,
         scores: nextScores,
+        stats: nextStats,
         phaseDuration: 0,
+        phaseStartedAt: null,
         phaseEndsAt: null
       };
     });
@@ -489,11 +474,25 @@ export async function advanceRevealStep() {
         };
       }
 
-      // Final round finished -> Final Podium!
+      // Final round finished -> Honorable Mentions (if any qualified), otherwise Final Podium!
       if (isLastRound) {
+        const pickedAwards = selectHonorableMentions(room.stats, state.players, room.round);
+        if (pickedAwards.length > 0) {
+          return {
+            phase: 'awards',
+            awards: pickedAwards,
+            awardIndex: 0,
+            phaseDuration: 0,
+            phaseStartedAt: null,
+            phaseEndsAt: null
+          };
+        }
         return {
           phase: 'final',
+          awards: [],
+          awardIndex: 0,
           phaseDuration: 0,
+          phaseStartedAt: null,
           phaseEndsAt: null
         };
       }
@@ -511,7 +510,43 @@ export async function advanceRevealStep() {
         revealIndex: 0,
         submittedCount: 0,
         phaseDuration: answerTime,
+        phaseStartedAt: getServerTimestamp(),
         phaseEndsAt: timestampAfterSeconds(answerTime)
+      };
+    });
+  });
+}
+
+export async function advanceAwardStep() {
+  if (!isHost() || !state.room || state.room.phase !== 'awards') return false;
+  const code = state.roomCode;
+  const currentIdx = state.room.awardIndex || 0;
+
+  return withTransitionLock(`${code}:awards:${currentIdx}`, async () => {
+    return runRoomTransaction(code, (room) => {
+      if (
+        room.host !== state.uid ||
+        room.phase !== 'awards' ||
+        (room.awardIndex || 0) !== currentIdx
+      ) {
+        return null;
+      }
+
+      const awards = Array.isArray(room.awards) ? room.awards : [];
+      if (currentIdx < awards.length - 1) {
+        return {
+          awardIndex: currentIdx + 1,
+          phaseDuration: 0,
+          phaseStartedAt: null,
+          phaseEndsAt: null
+        };
+      }
+
+      return {
+        phase: 'final',
+        phaseDuration: 0,
+        phaseStartedAt: null,
+        phaseEndsAt: null
       };
     });
   });
@@ -522,10 +557,13 @@ export async function endGameEarly() {
   const code = state.roomCode;
   return withTransitionLock(`${code}:end`, async () => {
     return runRoomTransaction(code, (room) => {
-      if (room.host !== state.uid || room.phase === 'final') return null;
+      if (room.host !== state.uid || room.phase === 'awards' || room.phase === 'final') return null;
       return {
         phase: 'final',
+        awards: [],
+        awardIndex: 0,
         phaseDuration: 0,
+        phaseStartedAt: null,
         phaseEndsAt: null
       };
     });

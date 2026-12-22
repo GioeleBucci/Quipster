@@ -1,4 +1,4 @@
-import { HOST_HANDOVER_DELAY_MS } from './constants.js';
+import { AWARD_IDS, HOST_HANDOVER_DELAY_MS } from './constants.js';
 import {
   ensureSignedIn,
   isFirebaseConfigured,
@@ -19,6 +19,7 @@ import {
 } from './state.js';
 import { clearNode, el, showToast } from './ui.js';
 import { mountAnsweringView } from './views/answering.js';
+import { mountAwardPreviewView, mountAwardsView } from './views/awards.js';
 import { mountFinalView } from './views/final.js';
 import { mountGuessingView } from './views/guessing.js';
 import { mountLandingView } from './views/landing.js';
@@ -41,6 +42,22 @@ let activeView = null;
 let activeViewKey = '';
 let activeViewLang = '';
 let takingOver = false;
+let firebaseBootstrapped = false;
+
+/**
+ * Hidden animation preview route matcher:
+ * supports #/animations/1..6, #animations/1..6, and /animations/1..6.
+ * Returns zero-based index (0..5) or null if not a preview URL.
+ */
+function getAnimationPreviewIndex() {
+  const hashMatch = window.location.hash.match(/^#\/?animations\/(\d+)\/?$/i);
+  const pathMatch = window.location.pathname.match(/\/animations\/(\d+)\/?$/i);
+  const raw = hashMatch ? hashMatch[1] : pathMatch ? pathMatch[1] : null;
+  if (!raw) return null;
+  const num = Number.parseInt(raw, 10);
+  if (!Number.isInteger(num) || num < 1 || num > AWARD_IDS.length) return null;
+  return num - 1;
+}
 
 function handleRoomError(message) {
   showToast(message || t('app.connectionIssue'), 'error', 4500);
@@ -72,7 +89,7 @@ function updateOfflineBanner() {
 
 function updateTakeoverBanner() {
   const room = state.room;
-  const eligiblePhase = room && ['answering', 'guessing', 'reveal'].includes(room.phase);
+  const eligiblePhase = room && ['answering', 'guessing', 'reveal', 'awards'].includes(room.phase);
   const endsAtMs = eligiblePhase ? timestampToMillis(room.phaseEndsAt) : null;
   const overdue =
     eligiblePhase &&
@@ -89,7 +106,12 @@ function updateTakeoverBanner() {
 }
 
 function updateTopbar() {
-  if (state.roomCode) {
+  const previewIdx = getAnimationPreviewIndex();
+  if (previewIdx !== null) {
+    roomPillEl.textContent = t('app.roomPill', { code: 'DEMO' });
+    roomPillEl.setAttribute('aria-label', t('app.roomPillAria', { code: 'DEMO' }));
+    roomPillEl.classList.remove('hidden');
+  } else if (state.roomCode) {
     roomPillEl.textContent = t('app.roomPill', { code: state.roomCode });
     roomPillEl.setAttribute('aria-label', t('app.roomPillAria', { code: state.roomCode }));
     roomPillEl.classList.remove('hidden');
@@ -109,6 +131,27 @@ function renderCurrentView(reason = 'update') {
 
   updateTopbar();
   updateTakeoverBanner();
+
+  // Hidden animation preview route (works offline without Firebase or a room).
+  const previewIdx = getAnimationPreviewIndex();
+  if (previewIdx !== null) {
+    const nextKey = `preview:${previewIdx}`;
+    if (nextKey === activeViewKey && !langChanged && activeView) {
+      return;
+    }
+    if (activeView && typeof activeView.destroy === 'function') {
+      activeView.destroy();
+    }
+    activeView = null;
+    activeViewKey = nextKey;
+    activeView = mountAwardPreviewView(appEl, {
+      index: previewIdx,
+      onSelectIndex: (nextIdx) => {
+        window.location.hash = `#/animations/${nextIdx + 1}`;
+      }
+    });
+    return;
+  }
 
   // Auto-follow "Play Again" room if the host opened one.
   if (state.room?.nextRoom && state.room.nextRoom !== state.roomCode) {
@@ -161,6 +204,8 @@ function renderCurrentView(reason = 'update') {
     activeView = mountGuessingView(appEl);
   } else if (phase === 'reveal') {
     activeView = mountRevealView(appEl);
+  } else if (phase === 'awards') {
+    activeView = mountAwardsView(appEl);
   } else if (phase === 'final') {
     activeView = mountFinalView(appEl, { onRoomError: handleRoomError });
   } else {
@@ -238,6 +283,11 @@ async function bootstrap() {
 
   brandLinkEl.addEventListener('click', (e) => {
     e.preventDefault();
+    if (getAnimationPreviewIndex() !== null) {
+      playPop();
+      window.location.hash = '#/';
+      return;
+    }
     if (state.roomCode) {
       playPop();
       leaveRoomLocal();
@@ -266,41 +316,70 @@ async function bootstrap() {
     }
   });
 
+  async function initFirebaseFlow() {
+    if (firebaseBootstrapped) return;
+    firebaseBootstrapped = true;
+
+    if (!isFirebaseConfigured()) {
+      renderSetupRequiredScreen();
+      return;
+    }
+
+    try {
+      const user = await ensureSignedIn();
+      state.uid = user.uid;
+    } catch (err) {
+      renderFatalAuthError(err);
+      return;
+    }
+
+    subscribeState((_state, reason) => {
+      syncHostController();
+      renderCurrentView(reason);
+    });
+
+    // Periodic check for host takeover banner visibility.
+    window.setInterval(updateTakeoverBanner, 1000);
+
+    const reconnected = await tryAutoReconnect(state.uid, handleRoomError);
+    if (!reconnected) {
+      renderCurrentView();
+    }
+  }
+
   window.addEventListener('hashchange', () => {
-    if (!state.uid || state.roomCode) return;
+    if (getAnimationPreviewIndex() !== null) {
+      activeViewKey = '';
+      renderCurrentView();
+      return;
+    }
+    if (!firebaseBootstrapped) {
+      activeViewKey = '';
+      initFirebaseFlow();
+      return;
+    }
+    if (!state.uid || state.roomCode) {
+      activeViewKey = '';
+      renderCurrentView();
+      return;
+    }
     const hashCode = getHashRoomCode();
     if (hashCode) {
       state.prefillJoinCode = hashCode;
       activeViewKey = '';
       renderCurrentView();
+    } else if (activeViewKey.startsWith('preview:')) {
+      activeViewKey = '';
+      renderCurrentView();
     }
   });
 
-  if (!isFirebaseConfigured()) {
-    renderSetupRequiredScreen();
-    return;
-  }
-
-  try {
-    const user = await ensureSignedIn();
-    state.uid = user.uid;
-  } catch (err) {
-    renderFatalAuthError(err);
-    return;
-  }
-
-  subscribeState((_state, reason) => {
-    syncHostController();
-    renderCurrentView(reason);
-  });
-
-  // Periodic check for host takeover banner visibility.
-  window.setInterval(updateTakeoverBanner, 1000);
-
-  const reconnected = await tryAutoReconnect(state.uid, handleRoomError);
-  if (!reconnected) {
+  if (getAnimationPreviewIndex() !== null) {
     renderCurrentView();
+    return;
   }
+
+  await initFirebaseFlow();
 }
 
 bootstrap();

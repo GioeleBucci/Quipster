@@ -1,4 +1,16 @@
-export const POINTS_PER_CORRECT_GUESS = 1;
+export const POINTS_PER_CORRECT_GUESS = 100;
+export const MAX_SPEED_BONUS_PER_MATCH = 30;
+export const SCORE_ROUNDING_UNIT = 10;
+
+export const AWARD_REVEAL_DELAY_MS = 1200;
+export const AWARD_IDS = [
+  'speed_demon',
+  'master_of_mystery',
+  'open_book',
+  'usual_suspect',
+  'mind_reader',
+  'biggest_fan'
+];
 
 export const MIN_PLAYERS = 3;
 export const MAX_PLAYERS = 8;

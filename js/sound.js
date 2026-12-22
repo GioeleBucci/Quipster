@@ -59,6 +59,7 @@ export function toggleMute() {
 export function vibrate(pattern) {
   if (muted) return;
   if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+    if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return;
     try {
       navigator.vibrate(pattern);
     } catch {
@@ -122,4 +123,53 @@ export function playFanfare() {
     });
   });
   vibrate([30, 40, 30, 40, 80]);
+}
+
+export function playDrumroll() {
+  // Subtle accelerating pulse over ~1.0s for the suspense beat before an award reveal.
+  const hits = [0, 0.22, 0.42, 0.6, 0.74, 0.86, 0.96, 1.04];
+  hits.forEach((delay, idx) => {
+    playTone({
+      freq: 150 + idx * 14,
+      endFreq: 110 + idx * 10,
+      duration: 0.06,
+      type: 'triangle',
+      gain: 0.055 + idx * 0.008,
+      delay
+    });
+  });
+}
+
+export function playAwardReveal(awardId) {
+  if (awardId === 'speed_demon') {
+    playTone({ freq: 240, endFreq: 1180, duration: 0.16, type: 'sawtooth', gain: 0.1, delay: 0 });
+    playTone({ freq: 880, duration: 0.12, type: 'triangle', gain: 0.14, delay: 0.13 });
+    playTone({ freq: 1174.66, duration: 0.26, type: 'triangle', gain: 0.15, delay: 0.22 });
+  } else if (awardId === 'master_of_mystery') {
+    playTone({ freq: 293.66, duration: 0.14, type: 'sine', gain: 0.12, delay: 0 });
+    playTone({ freq: 349.23, duration: 0.14, type: 'sine', gain: 0.12, delay: 0.1 });
+    playTone({ freq: 440, duration: 0.16, type: 'triangle', gain: 0.13, delay: 0.2 });
+    playTone({ freq: 587.33, duration: 0.34, type: 'sine', gain: 0.14, delay: 0.3 });
+  } else if (awardId === 'open_book') {
+    [523.25, 659.25, 783.99, 1046.5].forEach((freq, i) => {
+      playTone({ freq, duration: 0.18, type: 'sine', gain: 0.13, delay: i * 0.07 });
+    });
+  } else if (awardId === 'usual_suspect') {
+    // Camera shutter click + comic brass stab
+    playTone({ freq: 1400, endFreq: 320, duration: 0.05, type: 'square', gain: 0.09, delay: 0 });
+    playTone({ freq: 220, duration: 0.14, type: 'sawtooth', gain: 0.1, delay: 0.08 });
+    playTone({ freq: 277.18, duration: 0.26, type: 'sawtooth', gain: 0.11, delay: 0.18 });
+  } else if (awardId === 'mind_reader') {
+    [440, 554.37, 659.25, 880, 1108.73].forEach((freq, i) => {
+      playTone({ freq, duration: 0.28, type: 'sine', gain: 0.11, delay: i * 0.065 });
+    });
+  } else if (awardId === 'biggest_fan') {
+    [587.33, 739.99, 880, 1174.66].forEach((freq, i) => {
+      playTone({ freq, duration: 0.16, type: 'triangle', gain: 0.13, delay: i * 0.08 });
+    });
+  } else {
+    playFanfare();
+    return;
+  }
+  vibrate([25, 35, 50]);
 }

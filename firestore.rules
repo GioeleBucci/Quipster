@@ -1,5 +1,49 @@
 rules_version = '2';
 
+// ===============================================================
+// Assumed Data Model
+// ===============================================================
+//
+// Collection: rooms
+// Document ID: 4 uppercase letters (^[A-Z]{4}$)
+// Fields:
+//   - host: string (required, 1..128 chars) - UID of the current room host
+//   - phase: string (required, enum: lobby|answering|guessing|reveal|awards|final)
+//   - round: int (required, 0..10) - current round number
+//   - totalRounds: int (required, 3..10) - configured total rounds
+//   - prompt: string (required, 0..300 chars) - current round prompt
+//   - usedPrompts: list (required, max 20 items) - prompt indices already used
+//   - order: list (required, max 16 items) - shuffled answer IDs for the round
+//   - revealIndex: int (required, 0..16) - current reveal step index
+//   - phaseStartedAt: timestamp|null (optional, server timestamp on start)
+//   - phaseEndsAt: timestamp|null (required) - active phase deadline
+//   - phaseDuration: int (required, 0..300) - duration in seconds
+//   - scores: map (required, max 16 entries) - uid -> score
+//   - settings: map (required, max 8 entries, keys: answerTime|guessTime|language)
+//   - nextRoom: string|null (optional, ^[A-Z]{4}$) - follow-up room code
+//   - submittedCount: int (optional, 0..16) - atomic per-round submission counter
+//   - stats: map (optional, max 16 entries) - per-player accumulated game stats
+//   - awards: list (optional, max 6 items) - selected Honorable Mentions awards
+//   - awardIndex: int (optional, 0..6) - current Honorable Mentions step index
+//
+// Subcollection: rooms/{code}/players/{uid}
+//   - name: string (required, 1..16 chars, immutable after create)
+//   - avatar: int (required, 0..11, editable by owner in lobby only)
+//
+// Subcollection: rooms/{code}/answers/{answerId} (create-only in answering)
+//   - round: int (required, matches room.round)
+//   - text: string (required, 1..140 chars)
+//
+// Subcollection: rooms/{code}/authors/{round}_{uid} (create-only in answering)
+//   - answerId: string (required, 1..64 chars, paired atomically with answer doc)
+//
+// Subcollection: rooms/{code}/guesses/{round}_{uid} (create-only in guessing)
+//   - round: int (required, matches room.round)
+//   - guesses: map (required, max 16 entries)
+//   - submittedAt: timestamp (required, == request.time)
+//
+// ===============================================================
+
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -41,7 +85,7 @@ service cloud.firestore {
     }
 
     function validPhase(phase) {
-      return phase in ['lobby', 'answering', 'guessing', 'reveal', 'final'];
+      return phase in ['lobby', 'answering', 'guessing', 'reveal', 'awards', 'final'];
     }
 
     function validSettings(settings) {
@@ -68,9 +112,9 @@ service cloud.firestore {
     function validRoomFields(data) {
       return data.keys().hasOnly([
           'host', 'phase', 'round', 'totalRounds', 'prompt',
-          'usedPrompts', 'order', 'revealIndex', 'phaseEndsAt',
+          'usedPrompts', 'order', 'revealIndex', 'phaseStartedAt', 'phaseEndsAt',
           'phaseDuration', 'scores', 'settings', 'nextRoom',
-          'submittedCount'
+          'submittedCount', 'stats', 'awards', 'awardIndex'
         ])
         && data.keys().hasAll([
           'host', 'phase', 'round', 'totalRounds', 'prompt',
@@ -85,12 +129,26 @@ service cloud.firestore {
         && data.usedPrompts is list && data.usedPrompts.size() <= 20
         && data.order is list && data.order.size() <= 16
         && data.revealIndex is int && data.revealIndex >= 0 && data.revealIndex <= 16
+        && (!('phaseStartedAt' in data) || data.phaseStartedAt == null || data.phaseStartedAt is timestamp)
         && (data.phaseEndsAt == null || data.phaseEndsAt is timestamp)
         && data.phaseDuration is int && data.phaseDuration >= 0 && data.phaseDuration <= 300
         && data.scores is map && data.scores.size() <= 16
         && validSettings(data.settings)
         && (!('nextRoom' in data) || data.nextRoom == null || (data.nextRoom is string && data.nextRoom.matches('^[A-Z]{4}$')))
-        && (!('submittedCount' in data) || (data.submittedCount is int && data.submittedCount >= 0 && data.submittedCount <= 16));
+        && (!('submittedCount' in data) || (data.submittedCount is int && data.submittedCount >= 0 && data.submittedCount <= 16))
+        && (!('stats' in data) || (data.stats is map && data.stats.size() <= 16))
+        && (!('awards' in data) || (data.awards is list && data.awards.size() <= 6))
+        && (!('awardIndex' in data) || (data.awardIndex is int && data.awardIndex >= 0 && data.awardIndex <= 6));
+    }
+
+    function validPhaseStartedAtUpdate() {
+      return !('phaseStartedAt' in request.resource.data)
+        || request.resource.data.phaseStartedAt == null
+        || (
+          ('phaseStartedAt' in resource.data)
+          && request.resource.data.phaseStartedAt == resource.data.phaseStartedAt
+        )
+        || request.resource.data.phaseStartedAt == request.time;
     }
 
     function isOwnRoundDoc(docId) {
@@ -113,7 +171,11 @@ service cloud.firestore {
         && request.resource.data.phase == 'lobby'
         && request.resource.data.round == 0
         && request.resource.data.order.size() == 0
-        && request.resource.data.revealIndex == 0;
+        && request.resource.data.revealIndex == 0
+        && (!('phaseStartedAt' in request.resource.data) || request.resource.data.phaseStartedAt == null)
+        && (!('stats' in request.resource.data) || request.resource.data.stats.size() == 0)
+        && (!('awards' in request.resource.data) || request.resource.data.awards.size() == 0)
+        && (!('awardIndex' in request.resource.data) || request.resource.data.awardIndex == 0);
 
       // Host can update room state, OR any current player can:
       //  1) take over host if an active phase is 20+ seconds past phaseEndsAt (no handover in lobby/final),
@@ -123,10 +185,11 @@ service cloud.firestore {
         (
           resource.data.host == request.auth.uid
           && validRoomFields(request.resource.data)
+          && validPhaseStartedAtUpdate()
         )
         || (
           isPlayer(code)
-          && resource.data.phase in ['answering', 'guessing', 'reveal']
+          && resource.data.phase in ['answering', 'guessing', 'reveal', 'awards']
           && resource.data.phaseEndsAt is timestamp
           && request.time >= resource.data.phaseEndsAt + duration.value(20, 's')
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['host'])
@@ -186,7 +249,7 @@ service cloud.firestore {
       // paired atomically in one writeBatch with authors/{round}_{uid}.
       match /answers/{answerId} {
         allow read: if isPlayer(code)
-          && (isHost(code) || getRoom(code).phase in ['guessing', 'reveal', 'final']);
+          && (isHost(code) || getRoom(code).phase in ['guessing', 'reveal', 'awards', 'final']);
         allow update, delete: if false;
 
         allow create: if isPlayer(code)
@@ -203,13 +266,13 @@ service cloud.firestore {
       }
 
       // Authors subcollection: maps {round}_{uid} -> { answerId }.
-      // Readable only by the host, the owner, or during reveal/final.
+      // Readable only by the host, the owner, or during reveal/awards/final.
       match /authors/{authorDocId} {
         allow read: if isPlayer(code)
           && (
             isHost(code)
             || isOwnRoundDoc(authorDocId)
-            || getRoom(code).phase in ['reveal', 'final']
+            || getRoom(code).phase in ['reveal', 'awards', 'final']
           );
         allow update, delete: if false;
 
@@ -226,25 +289,27 @@ service cloud.firestore {
           && getAfter(/databases/$(database)/documents/rooms/$(code)/answers/$(request.resource.data.answerId)).data.round == getRoom(code).round;
       }
 
-      // Guesses subcollection: maps {round}_{uid} -> { round, guesses: { answerId: guessedUid } }.
-      // Readable by the host, the owner (for reconnect), or during reveal/final.
+      // Guesses subcollection: maps {round}_{uid} -> { round, guesses: { answerId: guessedUid }, submittedAt }.
+      // Readable by the host, the owner (for reconnect), or during reveal/awards/final.
       match /guesses/{guessDocId} {
         allow read: if isPlayer(code)
           && (
             isHost(code)
             || isOwnRoundDoc(guessDocId)
-            || getRoom(code).phase in ['reveal', 'final']
+            || getRoom(code).phase in ['reveal', 'awards', 'final']
           );
         allow update, delete: if false;
 
         allow create: if isPlayer(code)
           && getRoom(code).phase == 'guessing'
           && guessDocId == string(getRoom(code).round) + '_' + request.auth.uid
-          && request.resource.data.keys().hasOnly(['round', 'guesses'])
-          && request.resource.data.keys().hasAll(['round', 'guesses'])
+          && request.resource.data.keys().hasOnly(['round', 'guesses', 'submittedAt'])
+          && request.resource.data.keys().hasAll(['round', 'guesses', 'submittedAt'])
           && request.resource.data.round == getRoom(code).round
           && request.resource.data.guesses is map
-          && request.resource.data.guesses.size() <= 16;
+          && request.resource.data.guesses.size() <= 16
+          && request.resource.data.submittedAt is timestamp
+          && request.resource.data.submittedAt == request.time;
       }
     }
   }

@@ -30,8 +30,10 @@ export const state = {
     myAnswerSubmitted: false,
     myGuessSubmitted: false,
     revealLoaded: false,
+    authors: [],
     authorsByAnswerId: new Map(),
     authorsByUid: new Map(),
+    guesses: [],
     guessesByUid: new Map()
   },
   // Host-only live counts (only populated while acting as host).
@@ -73,8 +75,10 @@ export function resetRoundData(round = 0) {
     myAnswerSubmitted: false,
     myGuessSubmitted: false,
     revealLoaded: false,
+    authors: [],
     authorsByAnswerId: new Map(),
     authorsByUid: new Map(),
+    guesses: [],
     guessesByUid: new Map()
   };
 }
@@ -179,6 +183,7 @@ export function enterRoom(code, onRoomError) {
       const prevPhase = state.room?.phase;
       const prevRound = state.room?.round;
       const prevReveal = state.room?.revealIndex;
+      const prevAward = state.room?.awardIndex;
 
       if (prevRound !== room.round) {
         resetRoundData(room.round);
@@ -194,7 +199,9 @@ export function enterRoom(code, onRoomError) {
             ? 'round'
             : prevReveal !== room.revealIndex
               ? 'reveal'
-              : 'room';
+              : prevAward !== room.awardIndex
+                ? 'award'
+                : 'room';
 
       notifyState(reason);
     },
