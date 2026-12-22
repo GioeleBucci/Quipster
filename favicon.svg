@@ -1,7 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
-  <!-- Square deep-purple app icon badge -->
-  <rect x="0" y="0" width="128" height="128" rx="26" fill="#140628"/>
-
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="6 6 116 116" width="128" height="128">
   <!-- Four golden burst wedges -->
   <path d="M 16 49 L 27 54 L 25 58 L 13 55 Z" fill="#ffca14" stroke="#ffca14" stroke-width="2" stroke-linejoin="round"/>
   <path d="M 10 62 L 24 62 L 24 65 L 11 70 Z" fill="#ffc20e" stroke="#ffc20e" stroke-width="2" stroke-linejoin="round"/>
