@@ -138,7 +138,6 @@ const TRANSLATIONS = {
     'guessing.allIn': 'Everyone locked in! Starting the big reveal…',
     'guessing.waitingFor': ({ n }) => `Waiting for ${n} more player${n === 1 ? '' : 's'}…`,
     'guessing.onlyYours': 'Only your answer made it in this round — tap Ready to continue!',
-    'guessing.instructions': 'Tap a card, then tap who you think wrote it. Each player can only be used once.',
     'guessing.yoursStamp': '★ YOURS (cannot assign)',
     'guessing.removeAria': ({ name, num }) => `Remove ${name} from answer ${num}`,
     'guessing.tapBelow': '▼ Tap a player below',
@@ -337,7 +336,6 @@ const TRANSLATIONS = {
     'guessing.waitingFor': ({ n }) =>
       n === 1 ? 'In attesa di 1 altro giocatore…' : `In attesa di altri ${n} giocatori…`,
     'guessing.onlyYours': 'È arrivata solo la tua risposta in questo round — tocca Pronto per continuare!',
-    'guessing.instructions': 'Tocca una carta, poi scegli chi pensi l’abbia scritta. Ogni giocatore può essere usato una sola volta.',
     'guessing.yoursStamp': '★ TUA (non assegnabile)',
     'guessing.removeAria': ({ name, num }) => `Rimuovi ${name} dalla risposta ${num}`,
     'guessing.tapBelow': '▼ Scegli un giocatore qui sotto',

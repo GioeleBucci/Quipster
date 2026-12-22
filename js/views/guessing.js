@@ -212,12 +212,6 @@ export function mountGuessingView(container) {
 
     const usedUids = new Set(assignments.values());
 
-    const instructions = el(
-      'p',
-      { className: 'guess-instructions' },
-      assignable.length === 0 ? t('guessing.onlyYours') : t('guessing.instructions')
-    );
-
     const cardsList = el('div', { className: 'answer-stack' });
     ordered.forEach((ans, idx) => {
       const isMine = ans.id === state.roundData.myAnswerId;
@@ -410,7 +404,9 @@ export function mountGuessingView(container) {
 
     chipDock.appendChild(submitBtn);
 
-    bodyMount.appendChild(instructions);
+    if (assignable.length === 0) {
+      bodyMount.appendChild(el('p', { className: 'guess-instructions' }, t('guessing.onlyYours')));
+    }
     bodyMount.appendChild(cardsList);
     bodyMount.appendChild(chipDock);
     renderHostControls();
