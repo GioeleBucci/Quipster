@@ -3,8 +3,8 @@ import { DEFAULT_LANGUAGE, SUPPORTED_LANGUAGES } from './constants.js';
 let currentLanguage = DEFAULT_LANGUAGE;
 
 export const LANGUAGE_OPTIONS = [
-  { code: 'en', label: 'English', flag: '🇬🇧' },
-  { code: 'it', label: 'Italiano', flag: '🇮🇹' }
+  { code: 'it', label: 'Italiano', flag: '🇮🇹' },
+  { code: 'en', label: 'English', flag: '🇬🇧' }
 ];
 
 const TRANSLATIONS = {
@@ -68,7 +68,6 @@ const TRANSLATIONS = {
     'landing.tabJoin': 'Join a Room',
     'landing.codeLabel': '4-Letter Room Code',
     'landing.nameLabel': 'Your Name (max 16)',
-    'landing.namePlaceholder': 'e.g. Captain Chaos',
     'landing.languageLabel': 'Room Language',
     'landing.languageAria': 'Room language',
     'landing.createBtn': 'CREATE ROOM',
@@ -173,11 +172,9 @@ const TRANSLATIONS = {
     'reveal.nRight': ({ n }) => `${n} right`,
     'reveal.noGuesses': 'No guesses on this card.',
     'reveal.correctPts': ({ pts }) => `✓ +${pts} pt${pts === 1 ? '' : 's'}`,
-    'reveal.speedBonus': ({ rank, pts }) => `⚡ #${rank} +${pts}`,
-    'reveal.speedBonusTitle': 'Speed bonus',
+    'reveal.speedBonusTitle': ({ base, speed }) => `+${base} base + ${speed} speed bonus`,
     'reveal.guessedWrong': ({ name }) => `✗ guessed ${name}`,
     'reveal.noGuess': '✗ no guess',
-    'reveal.scoreboardEyebrow': 'SCOREBOARD',
     'reveal.nextBtn': 'Next →',
     'reveal.nextAnswer': 'Next Answer →',
     'reveal.roundScoreboard': 'Round Scoreboard →',
@@ -295,7 +292,6 @@ const TRANSLATIONS = {
     'landing.tabJoin': 'Entra in stanza',
     'landing.codeLabel': 'Codice stanza (4 lettere)',
     'landing.nameLabel': 'Il tuo nome (max 16)',
-    'landing.namePlaceholder': 'es. Capitan Caos',
     'landing.languageLabel': 'Lingua della stanza',
     'landing.languageAria': 'Lingua della stanza',
     'landing.createBtn': 'CREA STANZA',
@@ -403,11 +399,9 @@ const TRANSLATIONS = {
     'reveal.nRight': ({ n }) => (n === 1 ? '1 centro' : `${n} centri`),
     'reveal.noGuesses': 'Nessun tentativo su questa carta.',
     'reveal.correctPts': ({ pts }) => `✓ +${pts} pt`,
-    'reveal.speedBonus': ({ rank, pts }) => `⚡ #${rank} +${pts}`,
-    'reveal.speedBonusTitle': 'Bonus velocità',
+    'reveal.speedBonusTitle': ({ base, speed }) => `+${base} base + ${speed} bonus velocità`,
     'reveal.guessedWrong': ({ name }) => `✗ ha detto ${name}`,
     'reveal.noGuess': '✗ nessun voto',
-    'reveal.scoreboardEyebrow': 'CLASSIFICA',
     'reveal.nextBtn': 'Avanti →',
     'reveal.nextAnswer': 'Prossima risposta →',
     'reveal.roundScoreboard': 'Classifica del round →',

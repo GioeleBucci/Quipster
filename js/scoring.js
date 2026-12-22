@@ -129,8 +129,6 @@ export function computeRoundScoring({ authors, guesses, validAnswerIds, playerCo
 
 /**
  * Compute per-step reveal scores without spoiling unrevealed cards OR the round's speed bonuses.
- * During card flips (revealIndex < order.length), only base card points animate onto the
- * mini-scoreboard; speed bonuses stay hidden until the between-round scoreboard / Final Podium.
  */
 export function computeRevealState({ authors, guesses, order, players, roomScores, revealIndex }) {
   const safeOrder = Array.isArray(order) ? order : [];
@@ -185,6 +183,7 @@ export function computeRevealState({ authors, guesses, order, players, roomScore
     scoresBefore,
     scoresAfter,
     currentCardPoints,
+    baseByUid: scoring.baseByUid,
     roundEarned: scoring.totalEarnedByUid,
     speedRankByUid: scoring.speedRankByUid,
     speedBonusByUid: scoring.speedBonusByUid

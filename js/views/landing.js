@@ -38,7 +38,6 @@ export function mountLandingView(container, { onRoomError }) {
     id: 'player-name-input',
     type: 'text',
     className: 'input',
-    placeholder: t('landing.namePlaceholder'),
     maxlength: MAX_NAME_LENGTH,
     autocomplete: 'nickname',
     value: initialName

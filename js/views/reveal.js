@@ -1,4 +1,4 @@
-import { getAvatar, POINTS_PER_CORRECT_GUESS } from '../constants.js';
+import { getAvatar, POINTS_PER_CORRECT_GUESS, REVEAL_FLIP_DELAY_MS } from '../constants.js';
 import {
   fetchRoundAnswers,
   fetchRoundAuthors,
@@ -15,6 +15,7 @@ import {
   createPlayerTag,
   el,
   rankPlayersByScore,
+  setPromptText,
   showConfirmModal,
   showToast
 } from '../ui.js';
@@ -168,7 +169,27 @@ export function mountRevealView(container) {
     for (const { player: p, score, rank } of ranked) {
       const delta = scoring.roundEarned.get(p.uid) || 0;
       const speedBonus = scoring.speedBonusByUid.get(p.uid) || 0;
-      const speedRank = scoring.speedRankByUid.get(p.uid) || null;
+      const base = scoring.baseByUid.get(p.uid) ?? Math.max(0, delta - speedBonus);
+      const deltaPill =
+        delta > 0
+          ? speedBonus > 0
+            ? el(
+                'span',
+                {
+                  className: 'delta-pill delta-pill--speed',
+                  title: t('reveal.speedBonusTitle', { base, speed: speedBonus })
+                },
+                el('span', {}, `+${base}`),
+                el(
+                  'span',
+                  { className: 'delta-pill__speed' },
+                  el('span', { className: 'delta-pill__bolt', 'aria-hidden': 'true' }, '⚡'),
+                  `+${speedBonus}`
+                )
+              )
+            : el('span', { className: 'delta-pill' }, `+${delta}`)
+          : null;
+
       const row = el(
         'li',
         { className: `scoreboard-row ${rank === 1 ? 'is-leader' : ''} pop-in` },
@@ -177,14 +198,7 @@ export function mountRevealView(container) {
         el(
           'div',
           { className: 'scoreboard-row__scores' },
-          speedBonus > 0
-            ? el(
-                'span',
-                { className: 'speed-pill', title: t('reveal.speedBonusTitle') },
-                t('reveal.speedBonus', { rank: speedRank, pts: speedBonus })
-              )
-            : null,
-          delta > 0 ? el('span', { className: 'delta-pill' }, `+${delta}`) : null,
+          deltaPill,
           el('span', { className: 'score-value' }, `${score}`)
         )
       );
@@ -297,45 +311,16 @@ export function mountRevealView(container) {
         : el('p', { className: 'muted-note' }, t('reveal.noGuesses'))
     );
 
-    const scoreNodes = new Map();
-    const sortedBefore = [...state.players].sort((a, b) => {
-      const sa = scoring.scoresAfter.get(a.uid) ?? 0;
-      const sb = scoring.scoresAfter.get(b.uid) ?? 0;
-      return sb - sa || a.name.localeCompare(b.name);
-    });
-
-    const miniList = el('div', { className: 'mini-scoreboard' });
-    for (const p of sortedBefore) {
-      const beforeVal = scoring.scoresBefore.get(p.uid) ?? 0;
-      const gained = scoring.currentCardPoints.get(p.uid) || 0;
-      const valEl = el('span', { className: 'mini-score__val' }, String(beforeVal));
-      const flyEl = gained > 0 ? el('span', { className: 'fly-point' }, `+${gained}`) : null;
-
-      const chip = el(
-        'div',
-        { className: `mini-score ${gained > 0 ? 'has-gain' : ''}` },
-        createAvatarBadge(p.avatar, 'sm'),
-        el('span', { className: 'mini-score__name' }, p.name),
-        valEl,
-        flyEl
-      );
-      scoreNodes.set(p.uid, { chip, valEl, gained });
-      miniList.appendChild(chip);
-    }
-
     stageMount.appendChild(
       el(
         'div',
         { className: 'prompt-mini' },
         el('span', { className: 'prompt-mini__label' }, t('guessing.promptPrefix')),
-        el('span', {}, room.prompt || '')
+        setPromptText(el('span'), room.prompt || '')
       )
     );
     stageMount.appendChild(flipCard);
     stageMount.appendChild(breakdownPanel);
-    stageMount.appendChild(
-      el('div', { className: 'panel stack stack--xs' }, el('span', { className: 'eyebrow' }, t('reveal.scoreboardEyebrow')), miniList)
-    );
 
     renderHostControls(false);
 
@@ -346,20 +331,13 @@ export function mountRevealView(container) {
       breakdownPanel.classList.remove('is-hidden-until-flip');
       playFlip();
 
-      scoreTimer = window.setTimeout(() => {
-        if (destroyed) return;
-        let anyoneScored = false;
-        for (const [uid, refs] of scoreNodes.entries()) {
-          const afterVal = scoring.scoresAfter.get(uid) ?? 0;
-          refs.valEl.textContent = String(afterVal);
-          if (refs.gained > 0) {
-            anyoneScored = true;
-            refs.chip.classList.add('is-scored');
-          }
-        }
-        if (anyoneScored) playPoint();
-      }, 420);
-    }, 650);
+      if (winnersSet.size > 0) {
+        scoreTimer = window.setTimeout(() => {
+          if (destroyed) return;
+          playPoint();
+        }, 420);
+      }
+    }, REVEAL_FLIP_DELAY_MS);
   }
 
   function render() {

@@ -55,6 +55,26 @@ export function clearNode(node) {
   }
 }
 
+/**
+ * Render prompt text into `node`, replacing any run of 2+ underscores (e.g. `___`)
+ * with a continuous inline fill-in-the-blank line. Never uses innerHTML.
+ */
+export function setPromptText(node, text) {
+  clearNode(node);
+  const parts = String(text || '').split(/(_{2,})/);
+  for (const part of parts) {
+    if (!part) continue;
+    if (/^_{2,}$/.test(part)) {
+      node.appendChild(
+        el('span', { className: 'prompt-blank', 'aria-label': '___' })
+      );
+    } else {
+      node.appendChild(document.createTextNode(part));
+    }
+  }
+  return node;
+}
+
 export function createAvatarBadge(avatarIndex, size = 'md') {
   const av = getAvatar(avatarIndex);
   return el(

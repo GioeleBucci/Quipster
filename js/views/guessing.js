@@ -8,6 +8,7 @@ import {
 } from '../firebase.js';
 import { advanceFromGuessing, endGameEarly } from '../host.js';
 import { t } from '../i18n.js';
+import { createLockedGuessesIcon } from '../icons.js';
 import { playBuzzer, playPop, playSubmit, playTick } from '../sound.js';
 import { isHost, state } from '../state.js';
 import {
@@ -15,6 +16,7 @@ import {
   createAvatarBadge,
   createTimerBar,
   el,
+  setPromptText,
   showConfirmModal,
   showToast
 } from '../ui.js';
@@ -39,7 +41,7 @@ export function mountGuessingView(container) {
     'div',
     { className: 'prompt-mini' },
     el('span', { className: 'prompt-mini__label' }, t('guessing.promptPrefix')),
-    el('span', {}, room.prompt || '')
+    setPromptText(el('span'), room.prompt || '')
   );
 
   const bodyMount = el('div', { className: 'stack stack--md' });
@@ -189,7 +191,7 @@ export function mountGuessingView(container) {
         el(
           'div',
           { className: 'panel panel--center waiting-card pop-in' },
-          el('div', { className: 'waiting-card__emoji', 'aria-hidden': 'true' }, '🕵️'),
+          createLockedGuessesIcon(),
           el('h2', { className: 'section-title' }, t('guessing.lockedTitle')),
           el('p', { className: 'waiting-card__sub' }, waitMsg)
         )

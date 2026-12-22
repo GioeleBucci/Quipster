@@ -6,6 +6,7 @@ import {
 } from '../firebase.js';
 import { advanceFromAnswering, endGameEarly } from '../host.js';
 import { t } from '../i18n.js';
+import { createSubmittedIcon } from '../icons.js';
 import { playBuzzer, playPop, playSubmit, playTick } from '../sound.js';
 import { isHost, state } from '../state.js';
 import {
@@ -13,6 +14,7 @@ import {
   createTimerBar,
   el,
   sanitizeAnswerText,
+  setPromptText,
   showConfirmModal,
   showToast
 } from '../ui.js';
@@ -33,7 +35,7 @@ export function mountAnsweringView(container) {
     { className: 'phase-pill' },
     t('answering.pill', { round, total: room.totalRounds })
   );
-  const promptText = el('h1', { className: 'prompt-card__text' }, room.prompt || '');
+  const promptText = setPromptText(el('h1', { className: 'prompt-card__text' }), room.prompt || '');
 
   const textarea = el('textarea', {
     id: 'answer-input',
@@ -123,7 +125,7 @@ export function mountAnsweringView(container) {
   const submittedWrap = el(
     'div',
     { className: 'panel panel--center waiting-card pop-in hidden' },
-    el('div', { className: 'waiting-card__emoji', 'aria-hidden': 'true' }, '🤐'),
+    createSubmittedIcon(),
     el('h2', { className: 'section-title' }, t('answering.submittedTitle')),
     waitingText
   );
@@ -275,7 +277,7 @@ export function mountAnsweringView(container) {
   return {
     update() {
       if (state.room) {
-        promptText.textContent = state.room.prompt || '';
+        setPromptText(promptText, state.room.prompt || '');
       }
       renderBody();
     },
