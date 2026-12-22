@@ -7,7 +7,7 @@ import {
 import { advanceRevealStep, endGameEarly } from '../host.js';
 import { t } from '../i18n.js';
 import { computeRevealState } from '../scoring.js';
-import { playFlip, playPoint, playPop } from '../sound.js';
+import { playFlip, playPoint, playPop, playRevealDrumroll } from '../sound.js';
 import { isHost, state } from '../state.js';
 import {
   clearNode,
@@ -28,6 +28,7 @@ export function mountRevealView(container) {
   let lastRenderedIndex = -1;
   let flipTimer = null;
   let scoreTimer = null;
+  let cancelDrumroll = null;
   let advancing = false;
 
   const phasePill = el('span', { className: 'phase-pill' }, t('reveal.pill', { round }));
@@ -53,6 +54,10 @@ export function mountRevealView(container) {
     if (scoreTimer !== null) {
       clearTimeout(scoreTimer);
       scoreTimer = null;
+    }
+    if (cancelDrumroll) {
+      cancelDrumroll();
+      cancelDrumroll = null;
     }
   }
 
@@ -231,7 +236,10 @@ export function mountRevealView(container) {
 
     const flipCard = el(
       'div',
-      { className: 'flip-card' },
+      {
+        className: 'flip-card is-building',
+        style: { '--flip-delay': `${REVEAL_FLIP_DELAY_MS}ms` }
+      },
       el(
         'div',
         { className: 'flip-card__inner' },
@@ -240,7 +248,16 @@ export function mountRevealView(container) {
           { className: 'flip-card__face flip-card__front' },
           el('span', { className: 'eyebrow' }, t('reveal.whoWrote')),
           el('p', { className: 'reveal-answer-text' }, answer ? `“${answer.text}”` : '…'),
-          el('span', { className: 'flip-hint' }, t('reveal.drumroll'))
+          el(
+            'div',
+            { className: 'flip-buildup' },
+            el('span', { className: 'flip-hint' }, t('reveal.drumroll')),
+            el(
+              'div',
+              { className: 'flip-buildup__track', 'aria-hidden': 'true' },
+              el('div', { className: 'flip-buildup__fill' })
+            )
+          )
         ),
         el(
           'div',
@@ -325,8 +342,11 @@ export function mountRevealView(container) {
     renderHostControls(false);
 
     clearStepTimers();
+    cancelDrumroll = playRevealDrumroll(Math.max(500, REVEAL_FLIP_DELAY_MS - 100));
     flipTimer = window.setTimeout(() => {
       if (destroyed) return;
+      cancelDrumroll = null;
+      flipCard.classList.remove('is-building');
       flipCard.classList.add('is-flipped');
       breakdownPanel.classList.remove('is-hidden-until-flip');
       playFlip();

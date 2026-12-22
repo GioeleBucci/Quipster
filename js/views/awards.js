@@ -538,6 +538,7 @@ function createAvatarShowcase(award, winner, target) {
     );
   } else if (awardId === 'open_book') {
     stage.append(
+      el('div', { className: 'book-teaser' }, '📖'),
       el(
         'div',
         { className: 'popup-book-scene' },

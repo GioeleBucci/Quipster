@@ -1,6 +1,14 @@
 import { createAvatarSvg } from './avatars.js';
 import { getAvatar } from './constants.js';
 import { LANGUAGE_OPTIONS, t } from './i18n.js';
+import {
+  createArrowLeftIcon,
+  createArrowRightIcon,
+  createCheckmarkIcon,
+  createTutorialPodiumSvg,
+  createTutorialWriteSvg
+} from './icons.js';
+import { playPop } from './sound.js';
 
 let qrModulePromise = null;
 function loadQrModule() {
@@ -289,6 +297,190 @@ export function showQrModal({ url, code }) {
   backdrop.addEventListener('click', onBackdrop);
   window.addEventListener('keydown', onKey);
   closeBtn.focus();
+}
+
+function buildTutorialVisual(stepIndex) {
+  if (stepIndex === 0) {
+    return el('div', { className: 'help-visual' }, createTutorialWriteSvg());
+  }
+
+  if (stepIndex === 1) {
+    // Mini interactive-style schematic showing answer card -> matched player chip
+    const sampleAv = getAvatar(3);
+    return el(
+      'div',
+      { className: 'help-visual help-visual--guess', 'aria-hidden': 'true' },
+      el(
+        'div',
+        { className: 'help-mini-card' },
+        el('span', { className: 'help-mini-card__num' }, '#1'),
+        el('span', { className: 'help-mini-card__text' }, t('help.step2.sampleAnswer'))
+      ),
+      el('div', { className: 'help-mini-arrow' }, '↓'),
+      el(
+        'div',
+        { className: 'help-mini-chip', style: { '--player-color': sampleAv.color } },
+        createAvatarBadge(sampleAv.id, 'sm'),
+        el('span', { className: 'help-mini-chip__name' }, 'Sofia'),
+        el('span', { className: 'help-mini-chip__check' }, '✓')
+      )
+    );
+  }
+
+  if (stepIndex === 2) {
+    // Score & Speed bonus graphic showcasing the actual merged green pill
+    return el(
+      'div',
+      { className: 'help-visual help-visual--score', 'aria-hidden': 'true' },
+      el(
+        'div',
+        { className: 'help-score-hero' },
+        el('span', { className: 'help-score-spark help-score-spark--1' }, '✦'),
+        el(
+          'span',
+          { className: 'delta-pill help-score-pill' },
+          el('span', {}, '+100'),
+          el(
+            'span',
+            { className: 'delta-pill__speed' },
+            el('span', { className: 'delta-pill__bolt' }, '⚡'),
+            '+30'
+          )
+        ),
+        el('span', { className: 'help-score-spark help-score-spark--2' }, '★')
+      ),
+      el(
+        'div',
+        { className: 'help-score-chips' },
+        el('span', { className: 'help-score-chip help-score-chip--base' }, t('help.step3.chipBase')),
+        el('span', { className: 'help-score-chip help-score-chip--speed' }, t('help.step3.chipSpeed'))
+      )
+    );
+  }
+
+  return el('div', { className: 'help-visual' }, createTutorialPodiumSvg());
+}
+
+export function showHelpModal() {
+  const backdrop = document.getElementById('help-modal-backdrop');
+  const eyebrowEl = document.getElementById('help-modal-eyebrow');
+  const bodyEl = document.getElementById('help-modal-body');
+  const closeBtn = document.getElementById('help-modal-close');
+  const prevBtn = document.getElementById('help-modal-prev');
+  const nextBtn = document.getElementById('help-modal-next');
+  const dotsEl = document.getElementById('help-modal-dots');
+
+  if (!backdrop || !bodyEl) return;
+
+  const totalSteps = 4;
+  let stepIndex = 0;
+
+  function renderStep() {
+    const stepNum = stepIndex + 1;
+    const isFirst = stepIndex === 0;
+    const isLast = stepIndex === totalSteps - 1;
+
+    eyebrowEl.textContent = t('help.eyebrow', { step: stepNum, total: totalSteps });
+    closeBtn.setAttribute('aria-label', t('app.close'));
+
+    clearNode(bodyEl);
+    bodyEl.appendChild(
+      el(
+        'div',
+        { className: 'help-slide' },
+        buildTutorialVisual(stepIndex),
+        el('h2', { id: 'help-modal-title', className: 'help-slide__title' }, t(`help.step${stepNum}.title`)),
+        el('p', { className: 'help-slide__text' }, t(`help.step${stepNum}.body`))
+      )
+    );
+
+    prevBtn.disabled = isFirst;
+    prevBtn.classList.toggle('is-hidden-slot', isFirst);
+    prevBtn.setAttribute('aria-hidden', String(isFirst));
+    prevBtn.tabIndex = isFirst ? -1 : 0;
+    prevBtn.setAttribute('aria-label', t('help.prevAria'));
+    clearNode(prevBtn);
+    prevBtn.appendChild(createArrowLeftIcon());
+
+    clearNode(nextBtn);
+    nextBtn.appendChild(isLast ? createCheckmarkIcon() : createArrowRightIcon());
+    nextBtn.classList.toggle('btn--cyan', !isLast);
+    nextBtn.classList.toggle('help-nav-btn--done', isLast);
+    nextBtn.setAttribute('aria-label', isLast ? t('help.doneAria') : t('help.nextAria'));
+
+    clearNode(dotsEl);
+    for (let i = 0; i < totalSteps; i++) {
+      const active = i === stepIndex;
+      dotsEl.appendChild(
+        el('button', {
+          type: 'button',
+          className: `help-dot ${active ? 'is-active' : ''}`,
+          role: 'tab',
+          'aria-selected': String(active),
+          'aria-label': t('help.dotAria', { step: i + 1, total: totalSteps }),
+          onClick: () => {
+            if (i === stepIndex) return;
+            playPop();
+            stepIndex = i;
+            renderStep();
+          }
+        })
+      );
+    }
+  }
+
+  const cleanup = () => {
+    backdrop.classList.add('hidden');
+    closeBtn.removeEventListener('click', onClose);
+    prevBtn.removeEventListener('click', onPrev);
+    nextBtn.removeEventListener('click', onNext);
+    backdrop.removeEventListener('click', onBackdrop);
+    window.removeEventListener('keydown', onKey);
+  };
+
+  const onClose = () => {
+    playPop();
+    cleanup();
+  };
+  const onPrev = () => {
+    if (stepIndex <= 0) return;
+    playPop();
+    stepIndex -= 1;
+    renderStep();
+  };
+  const onNext = () => {
+    playPop();
+    if (stepIndex >= totalSteps - 1) {
+      cleanup();
+      return;
+    }
+    stepIndex += 1;
+    renderStep();
+  };
+  const onBackdrop = (e) => {
+    if (e.target === backdrop) cleanup();
+  };
+  const onKey = (e) => {
+    if (e.key === 'Escape') {
+      cleanup();
+    } else if (e.key === 'ArrowRight') {
+      e.preventDefault();
+      onNext();
+    } else if (e.key === 'ArrowLeft') {
+      e.preventDefault();
+      onPrev();
+    }
+  };
+
+  closeBtn.addEventListener('click', onClose);
+  prevBtn.addEventListener('click', onPrev);
+  nextBtn.addEventListener('click', onNext);
+  backdrop.addEventListener('click', onBackdrop);
+  window.addEventListener('keydown', onKey);
+
+  renderStep();
+  backdrop.classList.remove('hidden');
+  nextBtn.focus();
 }
 
 export function sanitizePlayerName(raw) {

@@ -140,6 +140,50 @@ export function playDrumroll() {
   });
 }
 
+/**
+ * Accelerating drumroll spanning `durationMs` for the Reveal card pre-flip buildup.
+ * Returns a cancel function so advancing early stops remaining hits cleanly.
+ */
+export function playRevealDrumroll(durationMs = 1900) {
+  const hitCount = 16;
+  const timers = [];
+  const startDelay = 160;
+  const span = Math.max(400, durationMs - startDelay);
+
+  for (let i = 0; i < hitCount; i++) {
+    const t = i / (hitCount - 1);
+    // Ease-out timing curve: starts relaxed, accelerates into a rapid roll near the flip.
+    const progress = 1 - Math.pow(1 - t, 1.75);
+    const delayMs = Math.round(startDelay + progress * span);
+    const timerId = window.setTimeout(() => {
+      const pitch = 148 + t * 115 + (i % 2 === 0 ? 0 : 12);
+      const gain = 0.045 + t * 0.065;
+      playTone({
+        freq: pitch,
+        endFreq: pitch * 0.74,
+        duration: 0.055 - t * 0.015,
+        type: 'triangle',
+        gain
+      });
+      if (t > 0.35) {
+        playTone({
+          freq: 420 + t * 240,
+          endFreq: 210,
+          duration: 0.024,
+          type: 'square',
+          gain: 0.012 + t * 0.016
+        });
+      }
+    }, delayMs);
+    timers.push(timerId);
+  }
+
+  return () => {
+    for (const id of timers) clearTimeout(id);
+    timers.length = 0;
+  };
+}
+
 export function playAwardReveal(awardId) {
   if (awardId === 'speed_demon') {
     playTone({ freq: 240, endFreq: 1180, duration: 0.16, type: 'sawtooth', gain: 0.1, delay: 0 });

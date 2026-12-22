@@ -14,13 +14,13 @@ import {
   subscribeState,
   tryAutoReconnect
 } from './state.js';
-import { clearNode, el, showToast } from './ui.js';
+import { clearNode, el, showHelpModal, showToast } from './ui.js';
 import { mountLandingView } from './views/landing.js';
 
 const appEl = document.getElementById('app');
 const roomPillEl = document.getElementById('room-pill');
+const helpToggleEl = document.getElementById('help-toggle');
 const soundToggleEl = document.getElementById('sound-toggle');
-const soundIconEl = document.getElementById('sound-icon');
 const offlineBannerEl = document.getElementById('offline-banner');
 const offlineBannerTextEl = document.getElementById('offline-banner-text');
 const takeoverBannerEl = document.getElementById('takeover-banner');
@@ -176,7 +176,7 @@ function handleRoomError(message) {
 
 function updateSoundButton() {
   const muted = isMuted();
-  soundIconEl.textContent = muted ? '🔇' : '🔊';
+  soundToggleEl.classList.toggle('is-muted', muted);
   soundToggleEl.setAttribute('aria-pressed', String(muted));
   soundToggleEl.setAttribute('aria-label', muted ? t('app.unmuteSound') : t('app.muteSound'));
   soundToggleEl.setAttribute('title', t('app.toggleSound'));
@@ -191,6 +191,10 @@ function updateChromeLanguage() {
   if (offlineBannerTextEl) offlineBannerTextEl.textContent = t('app.offlineBanner');
   if (takeoverTextEl) takeoverTextEl.textContent = t('app.takeoverBanner');
   if (takeoverBtnEl && !takingOver) takeoverBtnEl.textContent = t('app.takeoverBtn');
+  if (helpToggleEl) {
+    helpToggleEl.setAttribute('aria-label', t('help.openAria'));
+    helpToggleEl.setAttribute('title', t('help.openAria'));
+  }
   updateSoundButton();
 }
 
@@ -399,6 +403,13 @@ function renderFatalAuthError(err) {
 async function bootstrap() {
   updateChromeLanguage();
   updateOfflineBanner();
+
+  if (helpToggleEl) {
+    helpToggleEl.addEventListener('click', () => {
+      playPop();
+      showHelpModal();
+    });
+  }
 
   soundToggleEl.addEventListener('click', () => {
     toggleMute();

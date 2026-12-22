@@ -389,3 +389,260 @@ export function createLockedGuessesIcon(className = 'waiting-card__icon') {
     })
   );
 }
+
+/**
+ * Tutorial Tab 1 visual: tilted prompt card with continuous blank bar + sealed secret envelope.
+ */
+export function createTutorialWriteSvg(className = 'help-svg') {
+  const promptCard = svgEl(
+    'g',
+    { transform: 'rotate(-5 95 66)' },
+    svgEl('rect', {
+      x: 20,
+      y: 20,
+      width: 148,
+      height: 92,
+      rx: 14,
+      fill: '#120829',
+      transform: 'translate(5, 6)'
+    }),
+    svgEl('rect', {
+      x: 20,
+      y: 20,
+      width: 148,
+      height: 92,
+      rx: 14,
+      fill: '#fff9eb',
+      stroke: '#120829',
+      'stroke-width': 4
+    }),
+    // Yellow prompt pill
+    svgEl('rect', {
+      x: 34,
+      y: 32,
+      width: 56,
+      height: 16,
+      rx: 8,
+      fill: '#ffe640',
+      stroke: '#120829',
+      'stroke-width': 2.5
+    }),
+    svgEl('line', { x1: 44, y1: 40, x2: 80, y2: 40, stroke: '#120829', 'stroke-width': 3.5, 'stroke-linecap': 'round' }),
+    // Prompt text lines + chunky blank line
+    svgEl('line', { x1: 35, y1: 66, x2: 144, y2: 66, stroke: '#160a33', 'stroke-width': 6, 'stroke-linecap': 'round' }),
+    svgEl('line', { x1: 35, y1: 84, x2: 84, y2: 84, stroke: '#160a33', 'stroke-width': 6, 'stroke-linecap': 'round' }),
+    svgEl('line', { x1: 94, y1: 86, x2: 146, y2: 86, stroke: '#ff3d9a', 'stroke-width': 5.5, 'stroke-linecap': 'round' })
+  );
+
+  const secretEnvelope = svgEl(
+    'g',
+    { transform: 'translate(132, 34) rotate(7 52 38)' },
+    svgEl('rect', {
+      x: 10,
+      y: 14,
+      width: 92,
+      height: 62,
+      rx: 12,
+      fill: '#120829',
+      transform: 'translate(4, 5)'
+    }),
+    svgEl('rect', {
+      x: 10,
+      y: 14,
+      width: 92,
+      height: 62,
+      rx: 12,
+      fill: '#fff5e1',
+      stroke: '#120829',
+      'stroke-width': 4
+    }),
+    svgEl('path', {
+      d: 'M 14 72 L 48 45 L 64 45 L 98 72 Q 95 75 90 75 L 22 75 Q 16 75 14 72 Z',
+      fill: '#f3c9a0'
+    }),
+    svgEl('path', {
+      d: 'M 12 18 Q 14 14 22 14 L 90 14 Q 98 14 100 18 L 60 49 Q 56 52 52 49 Z',
+      fill: '#fffdf7',
+      stroke: '#120829',
+      'stroke-width': 4,
+      'stroke-linejoin': 'round'
+    }),
+    svgEl('circle', { cx: 56, cy: 48, r: 15, fill: '#ff3d9a', stroke: '#120829', 'stroke-width': 3.5 }),
+    svgEl('circle', { cx: 56, cy: 48, r: 10, fill: '#ff5eb0', stroke: '#ffe640', 'stroke-width': 2 }),
+    svgEl('path', {
+      d: 'M 52.8 44.5 C 52.8 41.2 59.5 41.2 59.5 44.6 C 59.5 46.8 56.2 47 56 49.4',
+      fill: 'none',
+      stroke: '#fff9eb',
+      'stroke-width': 3.2,
+      'stroke-linecap': 'round'
+    }),
+    svgEl('circle', { cx: 56, cy: 53.6, r: 1.9, fill: '#fff9eb' })
+  );
+
+  return svgEl(
+    'svg',
+    { viewBox: '0 0 260 132', class: className, 'aria-hidden': 'true', focusable: 'false' },
+    promptCard,
+    secretEnvelope,
+    sparkleStar(242, 26, 9, '#ffe640'),
+    sparkleStar(24, 114, 7.5, '#34e5ff'),
+    svgEl('circle', { cx: 180, cy: 20, r: 4.5, fill: '#95f94c', stroke: '#120829', 'stroke-width': 2.5 })
+  );
+}
+
+/**
+ * Tutorial Tab 4 visual: royal golden crown floating over a 3-tier winner podium + award badges.
+ */
+export function createTutorialPodiumSvg(className = 'help-svg') {
+  const crown = svgEl(
+    'g',
+    { transform: 'translate(76, 4) scale(0.56)' },
+    svgEl('path', {
+      d: 'M 40 76 L 28 30 L 64 48 L 94 14 L 124 48 L 160 30 L 148 76 Z',
+      fill: '#120829',
+      transform: 'translate(5, 6)'
+    }),
+    svgEl('path', {
+      d: 'M 40 76 L 28 30 L 64 48 L 94 14 L 124 48 L 160 30 L 148 76 Z',
+      fill: '#ffd01a',
+      stroke: '#120829',
+      'stroke-width': 6,
+      'stroke-linejoin': 'round'
+    }),
+    svgEl('path', {
+      d: 'M 94 17 L 124 50 L 157 34 L 146 74 L 94 74 Z',
+      fill: '#ffad0a'
+    }),
+    svgEl('rect', {
+      x: 38,
+      y: 66,
+      width: 112,
+      height: 18,
+      rx: 8,
+      fill: '#ff8400',
+      stroke: '#120829',
+      'stroke-width': 5.5
+    }),
+    svgEl('circle', { cx: 94, cy: 75, r: 6.5, fill: '#ff3d9a', stroke: '#120829', 'stroke-width': 3 }),
+    svgEl('circle', { cx: 63, cy: 75, r: 5.5, fill: '#34e5ff', stroke: '#120829', 'stroke-width': 2.8 }),
+    svgEl('circle', { cx: 125, cy: 75, r: 5.5, fill: '#34e5ff', stroke: '#120829', 'stroke-width': 2.8 }),
+    svgEl('circle', { cx: 27, cy: 27, r: 8.5, fill: '#ffe640', stroke: '#120829', 'stroke-width': 4.5 }),
+    svgEl('circle', { cx: 94, cy: 11, r: 10, fill: '#ffe640', stroke: '#120829', 'stroke-width': 4.5 }),
+    svgEl('circle', { cx: 161, cy: 27, r: 8.5, fill: '#ffe640', stroke: '#120829', 'stroke-width': 4.5 })
+  );
+
+  const podium = svgEl(
+    'g',
+    {},
+    svgEl('ellipse', { cx: 130, cy: 117, rx: 86, ry: 8, fill: 'rgba(12, 5, 31, 0.55)' }),
+    // 2nd place
+    svgEl('rect', { x: 56, y: 78, width: 46, height: 37, rx: 8, fill: '#572ca8', stroke: '#120829', 'stroke-width': 4 }),
+    svgEl('rect', { x: 61, y: 83, width: 36, height: 6, rx: 3, fill: '#d3e0f7' }),
+    // 3rd place
+    svgEl('rect', { x: 158, y: 86, width: 46, height: 29, rx: 8, fill: '#45208a', stroke: '#120829', 'stroke-width': 4 }),
+    svgEl('rect', { x: 163, y: 91, width: 36, height: 6, rx: 3, fill: '#f3a45b' }),
+    // 1st place
+    svgEl('rect', { x: 100, y: 62, width: 60, height: 53, rx: 10, fill: '#ffd01a', stroke: '#120829', 'stroke-width': 4 }),
+    svgEl('path', { d: 'M 130 64 L 156 64 Q 158 64 158 70 L 158 113 L 130 113 Z', fill: '#ffad0a' }),
+    // Star on #1 stand
+    svgEl('polygon', {
+      points: '130,72 134,82 145,83 136,90 139,101 130,95 121,101 124,90 115,83 126,82',
+      fill: '#ff3d9a',
+      stroke: '#120829',
+      'stroke-width': 3,
+      'stroke-linejoin': 'round'
+    })
+  );
+
+  // Left & right floating mini award medallions
+  const leftMedal = svgEl(
+    'g',
+    { transform: 'translate(22, 34) rotate(-10 20 20)' },
+    svgEl('circle', { cx: 22, cy: 23, r: 18, fill: '#120829' }),
+    svgEl('circle', { cx: 20, cy: 20, r: 18, fill: '#34e5ff', stroke: '#120829', 'stroke-width': 3.5 }),
+    svgEl('polygon', {
+      points: '22,8 12,22 20,22 17,32 29,18 21,18',
+      fill: '#ffe640',
+      stroke: '#120829',
+      'stroke-width': 2.3,
+      'stroke-linejoin': 'round'
+    })
+  );
+
+  const rightMedal = svgEl(
+    'g',
+    { transform: 'translate(198, 34) rotate(10 20 20)' },
+    svgEl('circle', { cx: 22, cy: 23, r: 18, fill: '#120829' }),
+    svgEl('circle', { cx: 20, cy: 20, r: 18, fill: '#ff3d9a', stroke: '#120829', 'stroke-width': 3.5 }),
+    svgEl('polygon', {
+      points: '20,9 23,16 31,17 25,22 27,30 20,26 13,30 15,22 9,17 17,16',
+      fill: '#ffe640',
+      stroke: '#120829',
+      'stroke-width': 2.3,
+      'stroke-linejoin': 'round'
+    })
+  );
+
+  return svgEl(
+    'svg',
+    { viewBox: '0 0 260 132', class: className, 'aria-hidden': 'true', focusable: 'false' },
+    svgEl('circle', { cx: 130, cy: 56, r: 52, fill: 'rgba(255, 230, 64, 0.16)' }),
+    leftMedal,
+    rightMedal,
+    podium,
+    crown,
+    sparkleStar(76, 22, 7.5, '#ffe640'),
+    sparkleStar(184, 20, 8, '#95f94c')
+  );
+}
+
+/**
+ * Chunky white cartoon sticker arrow & checkmark SVGs with bold dark-ink outlines
+ * for the How to Play modal pill buttons.
+ */
+function createOutlinedGlyphSvg(viewBox, pathD, className = 'help-nav-svg') {
+  return svgEl(
+    'svg',
+    { viewBox, class: className, 'aria-hidden': 'true', focusable: 'false' },
+    // Offset drop shadow
+    svgEl('path', {
+      d: pathD,
+      fill: 'none',
+      stroke: '#120829',
+      'stroke-width': 10.5,
+      'stroke-linecap': 'round',
+      'stroke-linejoin': 'round',
+      transform: 'translate(0, 2)'
+    }),
+    // Crisp dark ink border
+    svgEl('path', {
+      d: pathD,
+      fill: 'none',
+      stroke: '#120829',
+      'stroke-width': 10.5,
+      'stroke-linecap': 'round',
+      'stroke-linejoin': 'round'
+    }),
+    // Bright white chunky core
+    svgEl('path', {
+      d: pathD,
+      fill: 'none',
+      stroke: '#ffffff',
+      'stroke-width': 5.2,
+      'stroke-linecap': 'round',
+      'stroke-linejoin': 'round'
+    })
+  );
+}
+
+export function createArrowLeftIcon(className = 'help-nav-svg') {
+  return createOutlinedGlyphSvg('0 0 38 28', 'M 30 13 H 9 M 16 5.5 L 8 13 L 16 20.5', className);
+}
+
+export function createArrowRightIcon(className = 'help-nav-svg') {
+  return createOutlinedGlyphSvg('0 0 38 28', 'M 8 13 H 29 M 22 5.5 L 30 13 L 22 20.5', className);
+}
+
+export function createCheckmarkIcon(className = 'help-nav-svg help-nav-svg--check') {
+  return createOutlinedGlyphSvg('0 0 34 28', 'M 6.5 14 L 13.5 21 L 27.5 6.5', className);
+}

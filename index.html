@@ -13,7 +13,7 @@
   <link rel="preconnect" href="https://identitytoolkit.googleapis.com" crossorigin>
   <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Lilita+One&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=4">
+  <link rel="stylesheet" href="style.css?v=6">
   <link rel="modulepreload" href="js/constants.js">
   <link rel="modulepreload" href="js/i18n.js">
   <link rel="modulepreload" href="js/sound.js">
@@ -59,8 +59,26 @@
     </a>
     <div class="topbar__actions">
       <span id="room-pill" class="room-pill hidden" aria-label="Codice stanza attuale"></span>
-      <button id="sound-toggle" type="button" class="icon-btn" aria-label="Disattiva effetti sonori" aria-pressed="false" title="Attiva/disattiva effetti sonori">
-        <span id="sound-icon" aria-hidden="true">🔊</span>
+      <button id="help-toggle" type="button" class="icon-btn icon-btn--help" aria-label="Come si gioca" title="Come si gioca">
+        <span aria-hidden="true">?</span>
+      </button>
+      <button id="sound-toggle" type="button" class="icon-btn icon-btn--sound" aria-label="Disattiva effetti sonori" aria-pressed="false" title="Attiva/disattiva effetti sonori">
+        <svg id="sound-icon" class="sound-svg" viewBox="0 0 40 40" aria-hidden="true" focusable="false">
+          <g class="sound-svg__speaker">
+            <path d="M 7 15.5 H 13 L 21.5 9.5 V 30.5 L 13 24.5 H 7 A 2 2 0 0 1 5 22.5 V 17.5 A 2 2 0 0 1 7 15.5 Z" fill="#e6f0ff" stroke="#120829" stroke-width="3.2" stroke-linejoin="round"/>
+            <path d="M 13 15.5 L 21.5 9.5 V 30.5 L 13 24.5 Z" fill="#34e5ff" stroke="#120829" stroke-width="3.2" stroke-linejoin="round"/>
+            <path d="M 26 14.5 C 29 17.5 29 22.5 26 25.5" fill="none" stroke="#120829" stroke-width="5.2" stroke-linecap="round"/>
+            <path d="M 26 14.5 C 29 17.5 29 22.5 26 25.5" fill="none" stroke="#ffe640" stroke-width="2.6" stroke-linecap="round"/>
+            <path d="M 30 10.5 C 35 15.5 35 24.5 30 29.5" fill="none" stroke="#120829" stroke-width="5.2" stroke-linecap="round"/>
+            <path d="M 30 10.5 C 35 15.5 35 24.5 30 29.5" fill="none" stroke="#ffe640" stroke-width="2.6" stroke-linecap="round"/>
+          </g>
+          <g class="sound-svg__no">
+            <circle cx="20" cy="20" r="14.5" fill="none" stroke="#120829" stroke-width="6.4"/>
+            <line x1="9.8" y1="9.8" x2="30.2" y2="30.2" stroke="#120829" stroke-width="6.4" stroke-linecap="round"/>
+            <circle cx="20" cy="20" r="14.5" fill="none" stroke="#ff445a" stroke-width="3.4"/>
+            <line x1="9.8" y1="9.8" x2="30.2" y2="30.2" stroke="#ff445a" stroke-width="3.4" stroke-linecap="round"/>
+          </g>
+        </svg>
       </button>
     </div>
   </header>
@@ -100,6 +118,22 @@
       <div id="qr-modal-code" class="qr-modal__code"></div>
       <p id="qr-modal-url" class="qr-modal__url"></p>
       <button id="qr-modal-done" type="button" class="btn btn--pink btn--full">Chiudi</button>
+    </div>
+  </div>
+
+  <!-- How to Play tutorial modal -->
+  <div id="help-modal-backdrop" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="help-modal-title">
+    <div class="panel modal-card help-modal">
+      <div class="help-modal__header">
+        <span id="help-modal-eyebrow" class="eyebrow"></span>
+        <button id="help-modal-close" type="button" class="icon-btn help-modal__close" aria-label="Chiudi">×</button>
+      </div>
+      <div id="help-modal-body" class="help-modal__body"></div>
+      <div class="help-modal__footer">
+        <button id="help-modal-prev" type="button" class="btn btn--cyan help-nav-btn" aria-label="Passo precedente">←</button>
+        <div id="help-modal-dots" class="help-dots" role="tablist"></div>
+        <button id="help-modal-next" type="button" class="btn btn--cyan help-nav-btn" aria-label="Passo successivo">→</button>
+      </div>
     </div>
   </div>
 
