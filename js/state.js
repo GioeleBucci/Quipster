@@ -1,4 +1,4 @@
-import { STORAGE_KEYS } from './constants.js';
+import { DEFAULT_LANGUAGE, STORAGE_KEYS } from './constants.js';
 import {
   getOwnPlayerDoc,
   joinRoom,
@@ -6,11 +6,12 @@ import {
   subscribePlayers,
   subscribeRoom
 } from './firebase.js';
+import { normalizeLanguage, setActiveLanguage, t } from './i18n.js';
 
 const listeners = new Set();
 let unsubRoom = null;
 let unsubPlayers = null;
-let promptsCache = null;
+const promptsCache = new Map();
 
 export const state = {
   uid: null,
@@ -18,6 +19,7 @@ export const state = {
   room: null,
   players: [],
   playersByUid: new Map(),
+  preferredLanguage: DEFAULT_LANGUAGE,
   // Per-round cached client data (loaded once per phase via getDocs/getDoc).
   roundData: {
     round: 0,
@@ -77,16 +79,28 @@ export function resetRoundData(round = 0) {
   };
 }
 
-export async function loadPrompts() {
-  if (promptsCache) return promptsCache;
-  const res = await fetch('prompts.json');
-  if (!res.ok) throw new Error('Failed to load prompts.json');
+export function setPreferredLanguage(lang) {
+  const clean = normalizeLanguage(lang);
+  state.preferredLanguage = clean;
+  if (!state.room) {
+    setActiveLanguage(clean);
+  }
+  notifyState('language');
+}
+
+export async function loadPrompts(lang = DEFAULT_LANGUAGE) {
+  const cleanLang = normalizeLanguage(lang);
+  if (promptsCache.has(cleanLang)) return promptsCache.get(cleanLang);
+
+  const file = cleanLang === 'it' ? 'prompts.it.json' : 'prompts.json';
+  const res = await fetch(file);
+  if (!res.ok) throw new Error(`Failed to load ${file}`);
   const data = await res.json();
   if (!Array.isArray(data) || data.length === 0) {
-    throw new Error('prompts.json is empty or invalid');
+    throw new Error(`${file} is empty or invalid`);
   }
-  promptsCache = data;
-  return promptsCache;
+  promptsCache.set(cleanLang, data);
+  return data;
 }
 
 export function getHashRoomCode() {
@@ -135,6 +149,7 @@ export function leaveRoomLocal() {
   state.playersByUid = new Map();
   state.autoJoiningNextRoom = false;
   resetRoundData(0);
+  setActiveLanguage(state.preferredLanguage);
   localStorage.removeItem(STORAGE_KEYS.LAST_ROOM);
   setHashRoomCode('');
   notifyState('leave');
@@ -157,7 +172,7 @@ export function enterRoom(code, onRoomError) {
     (room) => {
       if (!room) {
         leaveRoomLocal();
-        if (onRoomError) onRoomError('Room no longer exists.');
+        if (onRoomError) onRoomError(t('app.roomGone'));
         return;
       }
 
@@ -170,6 +185,7 @@ export function enterRoom(code, onRoomError) {
       }
 
       state.room = room;
+      setActiveLanguage(room.settings?.language || DEFAULT_LANGUAGE);
 
       const reason =
         prevPhase !== room.phase
@@ -183,7 +199,7 @@ export function enterRoom(code, onRoomError) {
       notifyState(reason);
     },
     (err) => {
-      if (onRoomError) onRoomError(err?.message || 'Connection to room lost.');
+      if (onRoomError) onRoomError(err?.message || t('app.roomLost'));
     }
   );
 
@@ -195,7 +211,7 @@ export function enterRoom(code, onRoomError) {
       notifyState('players');
     },
     (err) => {
-      if (onRoomError) onRoomError(err?.message || 'Could not sync player list.');
+      if (onRoomError) onRoomError(err?.message || t('app.playersSyncErr'));
     }
   );
 }
@@ -237,7 +253,7 @@ export async function followNextRoom(nextCode, onRoomError) {
   state.autoJoiningNextRoom = true;
 
   const me = getMe() || loadSavedProfile();
-  const name = me.name || 'Player';
+  const name = me.name || t('player.playerFallback');
   const avatar = Number.isInteger(me.avatar) ? me.avatar : 0;
 
   try {
@@ -250,6 +266,6 @@ export async function followNextRoom(nextCode, onRoomError) {
     enterRoom(nextCode, onRoomError);
   } catch (err) {
     state.autoJoiningNextRoom = false;
-    if (onRoomError) onRoomError(err?.message || 'Could not join the new room automatically.');
+    if (onRoomError) onRoomError(err?.message || t('app.autoJoinErr'));
   }
 }

@@ -1,6 +1,7 @@
 import {
   DEFAULT_ANSWER_TIME,
   DEFAULT_GUESS_TIME,
+  DEFAULT_LANGUAGE,
   MIN_PLAYERS,
   POINTS_PER_CORRECT_GUESS,
   REVEAL_CARD_DURATION,
@@ -19,6 +20,7 @@ import {
   timestampToMillis,
   updateRoomFields
 } from './firebase.js';
+import { normalizeLanguage, t } from './i18n.js';
 import {
   enterRoom,
   getMe,
@@ -145,14 +147,15 @@ function syncSubmittedCount(phase, round, count) {
   const code = state.roomCode;
   if (!isHost() || !code || !room || room.phase !== phase || room.round !== round) return;
   const safeCount = Math.max(0, Math.min(16, count));
+  // Players increment submittedCount atomically in their own writeBatch;
+  // only reconcile upward if the room counter ever lags behind live docs.
+  const currentRoomCount = typeof room.submittedCount === 'number' ? room.submittedCount : 0;
+  if (safeCount <= currentRoomCount) return;
   // Skip writing once everyone is in — the phase transition will advance immediately.
   if (state.players.length > 0 && safeCount >= state.players.length) return;
 
   const key = `${code}:${phase}:${round}:${safeCount}`;
-  if (lastSyncedSubmittedKey === key || room.submittedCount === safeCount) {
-    lastSyncedSubmittedKey = key;
-    return;
-  }
+  if (lastSyncedSubmittedKey === key) return;
   lastSyncedSubmittedKey = key;
   updateRoomFields(code, { submittedCount: safeCount }).catch((err) => {
     if (lastSyncedSubmittedKey === key) lastSyncedSubmittedKey = '';
@@ -289,11 +292,12 @@ export function stopHostController() {
   clearHostSubscriptions();
 }
 
-export async function updateHostSettings({ totalRounds, answerTime, guessTime }) {
+export async function updateHostSettings({ totalRounds, answerTime, guessTime, language }) {
   if (!isHost() || !state.room || state.room.phase !== 'lobby') return;
   const nextSettings = {
     answerTime: answerTime ?? state.room.settings?.answerTime ?? DEFAULT_ANSWER_TIME,
-    guessTime: guessTime ?? state.room.settings?.guessTime ?? DEFAULT_GUESS_TIME
+    guessTime: guessTime ?? state.room.settings?.guessTime ?? DEFAULT_GUESS_TIME,
+    language: normalizeLanguage(language ?? state.room.settings?.language ?? DEFAULT_LANGUAGE)
   };
   await updateRoomFields(state.roomCode, {
     totalRounds: totalRounds ?? state.room.totalRounds,
@@ -306,8 +310,9 @@ export async function startGame() {
   if (state.players.length < MIN_PLAYERS) return false;
 
   const code = state.roomCode;
+  const lang = normalizeLanguage(state.room.settings?.language);
   return withTransitionLock(`${code}:start`, async () => {
-    const prompts = await loadPrompts();
+    const prompts = await loadPrompts(lang);
     const chosen = pickUnusedPrompt(prompts, []);
     const scores = {};
     for (const p of state.players) {
@@ -458,8 +463,9 @@ export async function advanceRevealStep() {
   const round = state.room.round;
   const currentIdx = state.room.revealIndex;
 
+  const lang = normalizeLanguage(state.room.settings?.language);
   return withTransitionLock(`${code}:reveal:${round}:${currentIdx}`, async () => {
-    const prompts = await loadPrompts();
+    const prompts = await loadPrompts(lang);
 
     return runRoomTransaction(code, (room) => {
       if (
@@ -543,10 +549,14 @@ export async function playAgainAsHost(onRoomError) {
 
   const newCode = await createRoom({
     hostUid: state.uid,
-    playerName: me.name || 'Host',
+    playerName: me.name || t('player.hostFallback'),
     avatar: Number.isInteger(me.avatar) ? me.avatar : 0,
     totalRounds: oldRoom.totalRounds,
-    settings: oldRoom.settings
+    settings: {
+      answerTime: oldRoom.settings?.answerTime ?? DEFAULT_ANSWER_TIME,
+      guessTime: oldRoom.settings?.guessTime ?? DEFAULT_GUESS_TIME,
+      language: normalizeLanguage(oldRoom.settings?.language)
+    }
   });
 
   await updateRoomFields(oldCode, { nextRoom: newCode });

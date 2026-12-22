@@ -6,6 +6,7 @@ import {
   timestampToMillis
 } from '../firebase.js';
 import { advanceRevealStep, endGameEarly } from '../host.js';
+import { t } from '../i18n.js';
 import { playFlip, playPoint, playPop } from '../sound.js';
 import { isHost, state } from '../state.js';
 import {
@@ -29,7 +30,7 @@ export function mountRevealView(container) {
   let advancing = false;
 
   const timer = createTimerBar();
-  const phasePill = el('span', { className: 'phase-pill' }, `ROUND ${round} · REVEAL`);
+  const phasePill = el('span', { className: 'phase-pill' }, t('reveal.pill', { round }));
   const stageMount = el('div', { className: 'stack stack--md' });
   const hostControlsMount = el('div', { className: 'host-controls' });
 
@@ -54,16 +55,6 @@ export function mountRevealView(container) {
     }
   }
 
-  /**
-   * For a given revealIndex k, compute:
-   * - perCardAwards: Map<answerId, Set<guesserUid>> (valid +1 winners on that card)
-   * - scoresBefore: Map<uid, number> (before card k flips)
-   * - scoresAfter: Map<uid, number> (after card k flips)
-   * - roundTotalEarned: Map<uid, number> (total earned in this round across all cards)
-   *
-   * Because room.scores already contains the full round's points atomically,
-   * subtracting unrevealed cards avoids spoilers while staying 100% idempotent.
-   */
   function computeRevealScoring(revealIndex) {
     const room = state.room;
     const order = room.order || [];
@@ -129,11 +120,13 @@ export function mountRevealView(container) {
     const isLastRound = room.round >= room.totalRounds;
     const isLastCard = room.revealIndex >= totalCards - 1;
 
-    let nextLabel = 'Next Answer →';
+    let nextLabel = t('reveal.nextAnswer');
     if (isScoreboardStep) {
-      nextLabel = isLastRound ? 'Final Podium →' : `Start Round ${room.round + 1} →`;
+      nextLabel = isLastRound
+        ? t('reveal.finalPodium')
+        : t('reveal.startNextRound', { round: room.round + 1 });
     } else if (isLastCard) {
-      nextLabel = isLastRound ? 'Final Podium →' : 'Round Scoreboard →';
+      nextLabel = isLastRound ? t('reveal.finalPodium') : t('reveal.roundScoreboard');
     }
 
     const nextBtn = el(
@@ -150,7 +143,7 @@ export function mountRevealView(container) {
           try {
             await advanceRevealStep();
           } catch (err) {
-            showToast(err?.message || 'Could not advance.', 'error');
+            showToast(err?.message || t('guessing.advanceErr'), 'error');
           } finally {
             advancing = false;
           }
@@ -166,24 +159,24 @@ export function mountRevealView(container) {
         className: 'btn btn--ghost btn--sm',
         onClick: async () => {
           const ok = await showConfirmModal({
-            title: 'End game now?',
-            body: 'Everyone will jump straight to the final podium with current scores.',
-            confirmLabel: 'End Game'
+            title: t('host.endModalTitle'),
+            body: t('host.endModalBody'),
+            confirmLabel: t('host.endGame')
           });
           if (ok) {
             playPop();
-            endGameEarly().catch((err) => showToast(err?.message || 'Failed to end game.', 'error'));
+            endGameEarly().catch((err) => showToast(err?.message || t('host.endErr'), 'error'));
           }
         }
       },
-      'End Game'
+      t('host.endGame')
     );
 
     hostControlsMount.appendChild(
       el(
         'div',
         { className: 'host-bar' },
-        el('span', { className: 'host-bar__label' }, 'HOST'),
+        el('span', { className: 'host-bar__label' }, t('host.shortLabel')),
         el('div', { className: 'host-bar__actions' }, nextBtn, endBtn)
       )
     );
@@ -191,7 +184,7 @@ export function mountRevealView(container) {
 
   function renderScoreboardStep(scoring, noAnswersThisRound) {
     const room = state.room;
-    phasePill.textContent = `ROUND ${room.round} OF ${room.totalRounds} · SCOREBOARD`;
+    phasePill.textContent = t('reveal.scoreboardPill', { round: room.round, total: room.totalRounds });
 
     clearNode(stageMount);
 
@@ -201,8 +194,8 @@ export function mountRevealView(container) {
           'div',
           { className: 'panel panel--center pop-in' },
           el('div', { className: 'waiting-card__emoji', 'aria-hidden': 'true' }, '🦗'),
-          el('h2', { className: 'section-title' }, 'No Answers Submitted!'),
-          el('p', { className: 'muted-note' }, 'Nobody beat the clock this round. Moving on!')
+          el('h2', { className: 'section-title' }, t('reveal.noAnswersTitle')),
+          el('p', { className: 'muted-note' }, t('reveal.noAnswersDesc'))
         )
       );
     }
@@ -236,7 +229,7 @@ export function mountRevealView(container) {
       el(
         'div',
         { className: 'panel stack stack--sm' },
-        el('h2', { className: 'section-title' }, `Standings After Round ${room.round}`),
+        el('h2', { className: 'section-title' }, t('reveal.standingsAfter', { round: room.round })),
         board
       )
     );
@@ -253,10 +246,9 @@ export function mountRevealView(container) {
     const author = authorUid ? state.playersByUid.get(authorUid) : null;
     const authorAvatar = getAvatar(author?.avatar);
 
-    phasePill.textContent = `REVEAL ${revealIndex + 1} OF ${order.length}`;
+    phasePill.textContent = t('reveal.cardPill', { current: revealIndex + 1, total: order.length });
     clearNode(stageMount);
 
-    // 3D flip card
     const flipCard = el(
       'div',
       { className: 'flip-card' },
@@ -266,9 +258,9 @@ export function mountRevealView(container) {
         el(
           'div',
           { className: 'flip-card__face flip-card__front' },
-          el('span', { className: 'eyebrow' }, 'WHO WROTE THIS?!'),
+          el('span', { className: 'eyebrow' }, t('reveal.whoWrote')),
           el('p', { className: 'reveal-answer-text' }, answer ? `“${answer.text}”` : '…'),
-          el('span', { className: 'flip-hint' }, 'Drumroll…')
+          el('span', { className: 'flip-hint' }, t('reveal.drumroll'))
         ),
         el(
           'div',
@@ -276,19 +268,18 @@ export function mountRevealView(container) {
             className: 'flip-card__face flip-card__back',
             style: { '--author-color': authorAvatar.color }
           },
-          el('span', { className: 'eyebrow' }, 'WRITTEN BY'),
+          el('span', { className: 'eyebrow' }, t('reveal.writtenBy')),
           el(
             'div',
             { className: 'reveal-author' },
             createAvatarBadge(author?.avatar, 'lg'),
-            el('h2', { className: 'reveal-author__name' }, author?.name || 'Mystery Player')
+            el('h2', { className: 'reveal-author__name' }, author?.name || t('reveal.mysteryPlayer'))
           ),
           el('p', { className: 'reveal-quote' }, answer ? `“${answer.text}”` : '')
         )
       )
     );
 
-    // Guesses breakdown (shown as card flips)
     const winnersSet = scoring.perCardWinners.get(ansId) || new Set();
     const guessRows = [];
 
@@ -310,11 +301,13 @@ export function mountRevealView(container) {
             el('span', { className: 'guess-result__name' }, p.name)
           ),
           isRight
-            ? el('span', { className: 'result-badge result-badge--correct' }, `✓ +${POINTS_PER_CORRECT_GUESS} pt`)
+            ? el('span', { className: 'result-badge result-badge--correct' }, t('reveal.correctPts', { pts: POINTS_PER_CORRECT_GUESS }))
             : el(
                 'span',
                 { className: 'result-badge result-badge--wrong' },
-                guessedPlayer ? `✗ guessed ${guessedPlayer.name}` : '✗ no guess'
+                guessedPlayer
+                  ? t('reveal.guessedWrong', { name: guessedPlayer.name })
+                  : t('reveal.noGuess')
               )
         )
       );
@@ -326,19 +319,18 @@ export function mountRevealView(container) {
       el(
         'div',
         { className: 'panel-header' },
-        el('h3', { className: 'section-title' }, 'Who Nailed It?'),
+        el('h3', { className: 'section-title' }, t('reveal.whoNailed')),
         el(
           'span',
           { className: 'count-pill' },
-          winnersSet.size === 0 ? 'Nobody!' : `${winnersSet.size} right`
+          winnersSet.size === 0 ? t('reveal.nobody') : t('reveal.nRight', { n: winnersSet.size })
         )
       ),
       guessRows.length > 0
         ? el('ul', { className: 'guess-result-list' }, ...guessRows)
-        : el('p', { className: 'muted-note' }, 'No guesses on this card.')
+        : el('p', { className: 'muted-note' }, t('reveal.noGuesses'))
     );
 
-    // Live mini-scoreboard that ticks up when points land
     const scoreNodes = new Map();
     const sortedBefore = [...state.players].sort((a, b) => {
       const sa = scoring.scoresAfter.get(a.uid) ?? 0;
@@ -369,19 +361,18 @@ export function mountRevealView(container) {
       el(
         'div',
         { className: 'prompt-mini' },
-        el('span', { className: 'prompt-mini__label' }, 'PROMPT: '),
+        el('span', { className: 'prompt-mini__label' }, t('guessing.promptPrefix')),
         el('span', {}, room.prompt || '')
       )
     );
     stageMount.appendChild(flipCard);
     stageMount.appendChild(breakdownPanel);
     stageMount.appendChild(
-      el('div', { className: 'panel stack stack--xs' }, el('span', { className: 'eyebrow' }, 'SCOREBOARD'), miniList)
+      el('div', { className: 'panel stack stack--xs' }, el('span', { className: 'eyebrow' }, t('reveal.scoreboardEyebrow')), miniList)
     );
 
     renderHostControls(false);
 
-    // Animate the flip + score bump cleanly
     clearStepTimers();
     flipTimer = window.setTimeout(() => {
       if (destroyed) return;
@@ -415,7 +406,7 @@ export function mountRevealView(container) {
           'div',
           { className: 'panel panel--center loading-panel' },
           el('div', { className: 'spinner', 'aria-hidden': 'true' }),
-          el('p', { className: 'loading-panel__text' }, 'Tallying the votes…')
+          el('p', { className: 'loading-panel__text' }, t('reveal.loading'))
         )
       );
       return;
@@ -425,7 +416,6 @@ export function mountRevealView(container) {
     const idx = state.room.revealIndex || 0;
     const isScoreboardStep = order.length === 0 || idx >= order.length;
 
-    // Avoid restarting flip animation on minor room updates for the same revealIndex.
     if (idx === lastRenderedIndex) {
       renderHostControls(isScoreboardStep);
       return;
@@ -440,7 +430,6 @@ export function mountRevealView(container) {
     }
   }
 
-  // Load answers (if needed), authors, and guesses ONCE at the start of reveal.
   async function loadRevealData() {
     try {
       const promises = [
@@ -476,7 +465,7 @@ export function mountRevealView(container) {
       render();
     } catch (err) {
       if (!destroyed) {
-        showToast(err?.message || 'Failed to load reveal data.', 'error');
+        showToast(err?.message || t('reveal.loadErr'), 'error');
       }
     }
   }

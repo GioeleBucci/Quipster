@@ -20,6 +20,14 @@ service cloud.firestore {
       return /databases/$(database)/documents/rooms/$(code)/players/$(uid);
     }
 
+    function authorDocPath(code, round, uid) {
+      return /databases/$(database)/documents/rooms/$(code)/authors/$(string(round) + '_' + uid);
+    }
+
+    function guessDocPath(code, round, uid) {
+      return /databases/$(database)/documents/rooms/$(code)/guesses/$(string(round) + '_' + uid);
+    }
+
     function isPlayer(code) {
       return isSignedIn() && exists(playerPath(code, request.auth.uid));
     }
@@ -36,6 +44,27 @@ service cloud.firestore {
       return phase in ['lobby', 'answering', 'guessing', 'reveal', 'final'];
     }
 
+    function validSettings(settings) {
+      return settings is map
+        && settings.size() <= 8
+        && settings.keys().hasOnly(['answerTime', 'guessTime', 'language'])
+        && (!('answerTime' in settings) || (settings.answerTime is int && settings.answerTime >= 10 && settings.answerTime <= 300))
+        && (!('guessTime' in settings) || (settings.guessTime is int && settings.guessTime >= 10 && settings.guessTime <= 300))
+        && (!('language' in settings) || (settings.language is string && settings.language in ['en', 'it']));
+    }
+
+    function nextSubmittedCount(data) {
+      return (('submittedCount' in data && data.submittedCount is int) ? data.submittedCount : 0) + 1;
+    }
+
+    function isSubmittedCountIncrement() {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['submittedCount'])
+        && request.resource.data.submittedCount is int
+        && request.resource.data.submittedCount == nextSubmittedCount(resource.data)
+        && request.resource.data.submittedCount >= 1
+        && request.resource.data.submittedCount <= 16;
+    }
+
     function validRoomFields(data) {
       return data.keys().hasOnly([
           'host', 'phase', 'round', 'totalRounds', 'prompt',
@@ -48,7 +77,7 @@ service cloud.firestore {
           'usedPrompts', 'order', 'revealIndex', 'phaseEndsAt',
           'phaseDuration', 'scores', 'settings'
         ])
-        && data.host is string
+        && data.host is string && data.host.size() >= 1 && data.host.size() <= 128
         && validPhase(data.phase)
         && data.round is int && data.round >= 0 && data.round <= 10
         && data.totalRounds is int && data.totalRounds >= 3 && data.totalRounds <= 10
@@ -59,7 +88,7 @@ service cloud.firestore {
         && (data.phaseEndsAt == null || data.phaseEndsAt is timestamp)
         && data.phaseDuration is int && data.phaseDuration >= 0 && data.phaseDuration <= 300
         && data.scores is map && data.scores.size() <= 16
-        && data.settings is map
+        && validSettings(data.settings)
         && (!('nextRoom' in data) || data.nextRoom == null || (data.nextRoom is string && data.nextRoom.matches('^[A-Z]{4}$')))
         && (!('submittedCount' in data) || (data.submittedCount is int && data.submittedCount >= 0 && data.submittedCount <= 16));
     }
@@ -86,8 +115,10 @@ service cloud.firestore {
         && request.resource.data.order.size() == 0
         && request.resource.data.revealIndex == 0;
 
-      // Host can update room state, OR any current player can take over host
-      // if an active phase is 20+ seconds past phaseEndsAt. No handover in lobby/final.
+      // Host can update room state, OR any current player can:
+      //  1) take over host if an active phase is 20+ seconds past phaseEndsAt (no handover in lobby/final),
+      //  2) atomically increment submittedCount by +1 in the same writeBatch when creating their
+      //     round authors doc (answering phase) or round guesses doc (guessing phase).
       allow update: if isSignedIn() && (
         (
           resource.data.host == request.auth.uid
@@ -100,6 +131,20 @@ service cloud.firestore {
           && request.time >= resource.data.phaseEndsAt + duration.value(20, 's')
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['host'])
           && request.resource.data.host == request.auth.uid
+        )
+        || (
+          resource.data.phase == 'answering'
+          && isSubmittedCountIncrement()
+          && isPlayer(code)
+          && !exists(authorDocPath(code, resource.data.round, request.auth.uid))
+          && existsAfter(authorDocPath(code, resource.data.round, request.auth.uid))
+        )
+        || (
+          resource.data.phase == 'guessing'
+          && isSubmittedCountIncrement()
+          && isPlayer(code)
+          && !exists(guessDocPath(code, resource.data.round, request.auth.uid))
+          && existsAfter(guessDocPath(code, resource.data.round, request.auth.uid))
         )
       );
 

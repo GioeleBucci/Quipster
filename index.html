@@ -27,12 +27,12 @@
   <!-- Offline banner -->
   <div id="offline-banner" class="banner banner--offline hidden" role="alert" aria-live="assertive">
     <span class="banner__icon" aria-hidden="true">📡</span>
-    <span>You appear to be offline. Waiting to reconnect…</span>
+    <span id="offline-banner-text">You appear to be offline. Waiting to reconnect…</span>
   </div>
 
   <!-- Stuck host takeover banner -->
   <div id="takeover-banner" class="banner banner--takeover hidden" role="alert" aria-live="polite">
-    <span class="banner__text">Host seems stuck — take over?</span>
+    <span id="takeover-text" class="banner__text">Host seems stuck — take over?</span>
     <button id="takeover-btn" type="button" class="btn btn--sm btn--yellow">Take Over</button>
   </div>
 
@@ -40,7 +40,7 @@
   <header class="topbar">
     <a href="#/" id="brand-link" class="brand" aria-label="WHO WROTE THAT?! Home">
       <span class="brand__badge">?!</span>
-      <span class="brand__text">WHO WROTE THAT?!</span>
+      <span id="brand-text" class="brand__text">WHO WROTE THAT?!</span>
     </a>
     <div class="topbar__actions">
       <span id="room-pill" class="room-pill hidden" aria-label="Current room code"></span>
@@ -70,6 +70,21 @@
         <button id="modal-cancel" type="button" class="btn btn--ghost">Cancel</button>
         <button id="modal-confirm" type="button" class="btn btn--pink">Confirm</button>
       </div>
+    </div>
+  </div>
+
+  <!-- QR invite modal -->
+  <div id="qr-modal-backdrop" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="qr-modal-title">
+    <div class="panel modal-card qr-modal">
+      <div class="qr-modal__header">
+        <h2 id="qr-modal-title" class="modal-card__title">Scan to Join</h2>
+        <button id="qr-modal-close" type="button" class="icon-btn qr-modal__close" aria-label="Close">×</button>
+      </div>
+      <p id="qr-modal-subtitle" class="modal-card__body"></p>
+      <div id="qr-modal-frame" class="qr-frame"></div>
+      <div id="qr-modal-code" class="qr-modal__code"></div>
+      <p id="qr-modal-url" class="qr-modal__url"></p>
+      <button id="qr-modal-done" type="button" class="btn btn--pink btn--full">Close</button>
     </div>
   </div>
 

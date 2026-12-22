@@ -11,6 +11,7 @@ import {
   getDoc,
   getDocs,
   getFirestore,
+  increment,
   onSnapshot,
   query,
   runTransaction,
@@ -29,11 +30,13 @@ import { firebaseConfig, recaptchaEnterpriseSiteKey } from '../firebase-config.j
 import {
   DEFAULT_ANSWER_TIME,
   DEFAULT_GUESS_TIME,
+  DEFAULT_LANGUAGE,
   DEFAULT_ROUNDS,
   MAX_PLAYERS,
   ROOM_CODE_ALPHABET,
   ROOM_CODE_LENGTH
 } from './constants.js';
+import { normalizeLanguage, t } from './i18n.js';
 
 let app = null;
 let auth = null;
@@ -179,7 +182,8 @@ export async function createRoom({
   totalRounds = DEFAULT_ROUNDS,
   settings = {
     answerTime: DEFAULT_ANSWER_TIME,
-    guessTime: DEFAULT_GUESS_TIME
+    guessTime: DEFAULT_GUESS_TIME,
+    language: DEFAULT_LANGUAGE
   }
 }) {
   for (let attempt = 0; attempt < 6; attempt++) {
@@ -198,12 +202,14 @@ export async function createRoom({
       usedPrompts: [],
       order: [],
       revealIndex: 0,
+      submittedCount: 0,
       phaseEndsAt: null,
       phaseDuration: 0,
       scores: { [hostUid]: 0 },
       settings: {
         answerTime: settings.answerTime ?? DEFAULT_ANSWER_TIME,
-        guessTime: settings.guessTime ?? DEFAULT_GUESS_TIME
+        guessTime: settings.guessTime ?? DEFAULT_GUESS_TIME,
+        language: normalizeLanguage(settings.language)
       },
       nextRoom: null
     });
@@ -214,18 +220,18 @@ export async function createRoom({
     await batch.commit();
     return code;
   }
-  throw new GameError('room-collision', 'Could not allocate a fresh room code. Try again.');
+  throw new GameError('room-collision', t('err.roomCollision'));
 }
 
 export async function joinRoom({ code, uid, playerName, avatar }) {
   const cleanCode = normalizeRoomCode(code);
   if (cleanCode.length !== ROOM_CODE_LENGTH) {
-    throw new GameError('invalid-code', 'Room codes are 4 letters (like WXYZ).');
+    throw new GameError('invalid-code', t('err.invalidCode'));
   }
 
   const room = await getRoomOnce(cleanCode);
   if (!room) {
-    throw new GameError('not-found', `Room "${cleanCode}" doesn't exist. Double-check the code!`);
+    throw new GameError('not-found', t('err.notFound', { code: cleanCode }));
   }
 
   // Returning players can always rejoin a room they are already in.
@@ -235,12 +241,12 @@ export async function joinRoom({ code, uid, playerName, avatar }) {
   }
 
   if (room.phase !== 'lobby') {
-    throw new GameError('already-started', 'That game has already started — wait for the next one!');
+    throw new GameError('already-started', t('err.alreadyStarted'));
   }
 
   const knownPlayerCount = Object.keys(room.scores || {}).length;
   if (knownPlayerCount >= MAX_PLAYERS) {
-    throw new GameError('room-full', `Room "${cleanCode}" is full (${MAX_PLAYERS}/${MAX_PLAYERS} players).`);
+    throw new GameError('room-full', t('err.roomFull', { code: cleanCode, max: MAX_PLAYERS }));
   }
 
   try {
@@ -250,7 +256,7 @@ export async function joinRoom({ code, uid, playerName, avatar }) {
     });
   } catch (err) {
     if (err && err.code === 'permission-denied') {
-      throw new GameError('already-started', 'Could not join — the game may have just started.');
+      throw new GameError('already-started', t('err.joinStarted'));
     }
     throw err;
   }
@@ -324,7 +330,7 @@ export function subscribeRoundGuesses(code, round, onData, onError) {
   );
 }
 
-// Atomic answer + author write in ONE writeBatch (enforced by firestore.rules).
+// Atomic answer + author + room submittedCount increment in ONE writeBatch (enforced by firestore.rules).
 export async function submitAnswerBatch({ code, uid, round, text }) {
   const answerRef = doc(answersColRef(code));
   const authorRef = doc(authorsColRef(code), `${round}_${uid}`);
@@ -332,13 +338,18 @@ export async function submitAnswerBatch({ code, uid, round, text }) {
   const batch = writeBatch(getDb());
   batch.set(answerRef, { round, text });
   batch.set(authorRef, { answerId: answerRef.id });
+  batch.update(roomDocRef(code), { submittedCount: increment(1) });
   await batch.commit();
   return answerRef.id;
 }
 
+// Atomic guess + room submittedCount increment in ONE writeBatch (enforced by firestore.rules).
 export async function submitGuesses({ code, uid, round, guesses }) {
   const guessRef = doc(guessesColRef(code), `${round}_${uid}`);
-  await setDoc(guessRef, { round, guesses });
+  const batch = writeBatch(getDb());
+  batch.set(guessRef, { round, guesses });
+  batch.update(roomDocRef(code), { submittedCount: increment(1) });
+  await batch.commit();
 }
 
 // One-shot reads for non-host players to stay well within free Spark quotas.

@@ -12,9 +12,17 @@ import {
 } from '../constants.js';
 import { updatePlayerAvatar } from '../firebase.js';
 import { startGame, updateHostSettings } from '../host.js';
+import { getLanguageMeta, normalizeLanguage, t } from '../i18n.js';
 import { playJoin, playPop } from '../sound.js';
 import { getMe, isHost, leaveRoomLocal, savePlayerProfile, state } from '../state.js';
-import { clearNode, createPlayerTag, el, showToast } from '../ui.js';
+import {
+  clearNode,
+  createLanguageToggle,
+  createPlayerTag,
+  el,
+  showQrModal,
+  showToast
+} from '../ui.js';
 
 export function mountLobbyView(container) {
   clearNode(container);
@@ -24,7 +32,13 @@ export function mountLobbyView(container) {
   let updatingAvatar = false;
   let destroyed = false;
 
-  const tilesRow = el('div', { className: 'code-tiles', 'aria-label': `Room code ${state.roomCode}` });
+  const getInviteUrl = () =>
+    `${window.location.origin}${window.location.pathname}#${state.roomCode}`;
+
+  const tilesRow = el('div', {
+    className: 'code-tiles',
+    'aria-label': t('lobby.roomCodeAria', { code: state.roomCode })
+  });
   for (const ch of (state.roomCode || '----')) {
     tilesRow.appendChild(el('span', { className: 'code-tile' }, ch));
   }
@@ -36,32 +50,45 @@ export function mountLobbyView(container) {
       className: 'btn btn--cyan btn--sm',
       onClick: async () => {
         playPop();
-        const url = `${window.location.origin}${window.location.pathname}#${state.roomCode}`;
+        const url = getInviteUrl();
         try {
           if (navigator.share) {
             await navigator.share({
-              title: 'WHO WROTE THAT?!',
-              text: `Join my WHO WROTE THAT?! room: ${state.roomCode}`,
+              title: t('app.brand'),
+              text: t('lobby.shareText', { code: state.roomCode }),
               url
             });
             return;
           }
           await navigator.clipboard.writeText(url);
-          showToast('Invite link copied!', 'success');
+          showToast(t('lobby.inviteCopied'), 'success');
         } catch {
-          showToast(`Share code: ${state.roomCode}`, 'info');
+          showToast(t('lobby.shareFallback', { code: state.roomCode }), 'info');
         }
       }
     },
-    'Copy Invite Link'
+    t('lobby.copyInvite')
   );
 
-  const playerCountBadge = el('span', { className: 'count-pill' }, '0 / 8');
-  const rosterList = el('ul', { className: 'roster-list', 'aria-label': 'Players in room' });
+  const qrBtn = el(
+    'button',
+    {
+      type: 'button',
+      className: 'btn btn--yellow btn--sm',
+      onClick: () => {
+        playPop();
+        showQrModal({ url: getInviteUrl(), code: state.roomCode });
+      }
+    },
+    t('lobby.shareQr')
+  );
+
+  const playerCountBadge = el('span', { className: 'count-pill' }, `0 / ${MAX_PLAYERS}`);
+  const rosterList = el('ul', { className: 'roster-list', 'aria-label': t('lobby.playersAria') });
   const avatarGrid = el('div', {
     className: 'avatar-grid',
     role: 'radiogroup',
-    'aria-label': 'Choose your unique avatar'
+    'aria-label': t('lobby.avatarAria')
   });
 
   const settingsMount = el('div', { className: 'settings-mount' });
@@ -76,7 +103,7 @@ export function mountLobbyView(container) {
         if (starting) return;
         starting = true;
         startBtn.disabled = true;
-        startBtn.textContent = 'STARTING…';
+        startBtn.textContent = t('lobby.starting');
         try {
           playPop();
           const ok = await startGame();
@@ -85,13 +112,13 @@ export function mountLobbyView(container) {
             render();
           }
         } catch (err) {
-          showToast(err?.message || 'Could not start game.', 'error');
+          showToast(err?.message || t('lobby.startErr'), 'error');
           starting = false;
           render();
         }
       }
     },
-    'START GAME!'
+    t('lobby.startBtn')
   );
 
   const leaveBtn = el(
@@ -104,15 +131,15 @@ export function mountLobbyView(container) {
         leaveRoomLocal();
       }
     },
-    'Leave Room'
+    t('lobby.leaveRoom')
   );
 
   const codeShowcase = el(
     'div',
     { className: 'panel panel--center code-showcase hidden' },
-    el('div', { className: 'eyebrow' }, 'ROOM CODE'),
+    el('div', { className: 'eyebrow' }, t('lobby.roomCode')),
     tilesRow,
-    el('div', { className: 'code-showcase__actions' }, copyBtn)
+    el('div', { className: 'code-showcase__actions' }, copyBtn, qrBtn)
   );
 
   const root = el(
@@ -125,7 +152,7 @@ export function mountLobbyView(container) {
       el(
         'div',
         { className: 'panel-header' },
-        el('h2', { className: 'section-title' }, 'Players'),
+        el('h2', { className: 'section-title' }, t('lobby.playersTitle')),
         playerCountBadge
       ),
       rosterList
@@ -133,7 +160,7 @@ export function mountLobbyView(container) {
     el(
       'div',
       { className: 'panel stack stack--sm' },
-      el('h2', { className: 'section-title' }, 'Pick Your Avatar'),
+      el('h2', { className: 'section-title' }, t('lobby.pickAvatar')),
       avatarGrid
     ),
     settingsMount,
@@ -143,8 +170,7 @@ export function mountLobbyView(container) {
   container.appendChild(root);
 
   /**
-   * Deterministic tie-breaker when two players happen to share an avatar
-   * (e.g. joining with the same saved default or tapping simultaneously):
+   * Deterministic tie-breaker when two players happen to share an avatar:
    * the room host keeps it; otherwise the lexicographically smaller UID keeps it.
    */
   function resolveAvatarCollision(room) {
@@ -183,7 +209,7 @@ export function mountLobbyView(container) {
       if (!silent) playPop();
     } catch (err) {
       if (!silent) {
-        showToast(err?.message || 'Could not change avatar.', 'error');
+        showToast(err?.message || t('lobby.avatarErr'), 'error');
       }
     } finally {
       updatingAvatar = false;
@@ -195,7 +221,6 @@ export function mountLobbyView(container) {
     const me = getMe();
     const myAvatar = me ? me.avatar : -1;
 
-    // Map<avatarId, player> for avatars held by OTHER players.
     const takenByOther = new Map();
     for (const p of state.players) {
       if (p.uid !== state.uid && !takenByOther.has(p.avatar)) {
@@ -209,9 +234,9 @@ export function mountLobbyView(container) {
       const isTaken = Boolean(owner);
 
       const ariaLabel = isTaken
-        ? `${av.label} (taken by ${owner.name})`
+        ? t('lobby.avatarTaken', { label: av.label, name: owner.name })
         : isMine
-          ? `${av.label} (selected)`
+          ? t('lobby.avatarSelected', { label: av.label })
           : av.label;
 
       const btn = el(
@@ -248,23 +273,22 @@ export function mountLobbyView(container) {
     const totalRounds = room.totalRounds || 5;
     const answerTime = room.settings?.answerTime || DEFAULT_ANSWER_TIME;
     const guessTime = room.settings?.guessTime || DEFAULT_GUESS_TIME;
+    const langCode = normalizeLanguage(room.settings?.language);
+    const langMeta = getLanguageMeta(langCode);
 
     if (!hostFlag) {
       settingsMount.appendChild(
         el(
           'div',
           { className: 'panel panel--center stack stack--sm' },
-          el(
-            'p',
-            { className: 'waiting-banner' },
-            'Waiting for the host to start the show…'
-          ),
+          el('p', { className: 'waiting-banner' }, t('lobby.waitingHost')),
           el(
             'div',
             { className: 'settings-summary' },
-            el('span', { className: 'summary-chip' }, `${totalRounds} rounds`),
-            el('span', { className: 'summary-chip' }, `${answerTime}s answer`),
-            el('span', { className: 'summary-chip' }, `${guessTime}s guess`)
+            el('span', { className: 'summary-chip' }, t('lobby.summaryRounds', { n: totalRounds })),
+            el('span', { className: 'summary-chip' }, t('lobby.summaryAnswer', { s: answerTime })),
+            el('span', { className: 'summary-chip' }, t('lobby.summaryGuess', { s: guessTime })),
+            el('span', { className: 'summary-chip' }, `${langMeta.flag} ${langMeta.label}`)
           )
         )
       );
@@ -280,7 +304,7 @@ export function mountLobbyView(container) {
       }
     });
     for (let r = MIN_ROUNDS; r <= MAX_ROUNDS; r++) {
-      const opt = el('option', { value: r, selected: r === totalRounds }, `${r} rounds`);
+      const opt = el('option', { value: r, selected: r === totalRounds }, t('lobby.roundsOption', { n: r }));
       roundsSelect.appendChild(opt);
     }
 
@@ -308,33 +332,48 @@ export function mountLobbyView(container) {
       guessSelect.appendChild(el('option', { value: sec, selected: sec === guessTime }, `${sec}s`));
     }
 
+    const langControl = el(
+      'div',
+      { className: 'lang-field' },
+      el('span', { className: 'field__label' }, t('lobby.language')),
+      createLanguageToggle({
+        value: langCode,
+        ariaLabel: t('landing.languageAria'),
+        onChange: (nextLang) => {
+          playPop();
+          updateHostSettings({ language: nextLang }).catch(console.error);
+        }
+      })
+    );
+
     const playerCount = state.players.length;
     const canStart = playerCount >= MIN_PLAYERS && !starting;
     startBtn.disabled = !canStart;
     if (!starting) {
       startBtn.textContent = canStart
-        ? 'START GAME!'
-        : `NEED ${MIN_PLAYERS - playerCount} MORE PLAYER${MIN_PLAYERS - playerCount === 1 ? '' : 'S'}`;
+        ? t('lobby.startBtn')
+        : t('lobby.needMore', { n: MIN_PLAYERS - playerCount });
     }
     startStatus.textContent =
       playerCount < MIN_PLAYERS
-        ? `At least ${MIN_PLAYERS} players are needed to play (${playerCount}/${MIN_PLAYERS}).`
-        : `${playerCount} players ready — hit start whenever everyone's in!`;
+        ? t('lobby.needMoreDesc', { current: playerCount, min: MIN_PLAYERS })
+        : t('lobby.readyDesc', { count: playerCount });
 
     settingsMount.appendChild(
       el(
         'div',
         { className: 'panel stack stack--md' },
-        el('h2', { className: 'section-title' }, 'Host Settings'),
+        el('h2', { className: 'section-title' }, t('lobby.hostSettings')),
         el(
           'div',
           { className: 'settings-grid' },
-          el('div', { className: 'field' }, el('label', { className: 'field__label', for: 'setting-rounds' }, 'Rounds'), roundsSelect),
-          el('div', { className: 'field' }, el('label', { className: 'field__label', for: 'setting-answer-time' }, 'Answer Time'), answerSelect),
-          el('div', { className: 'field' }, el('label', { className: 'field__label', for: 'setting-guess-time' }, 'Guess Time'), guessSelect)
+          el('div', { className: 'field' }, el('label', { className: 'field__label', for: 'setting-rounds' }, t('lobby.rounds')), roundsSelect),
+          el('div', { className: 'field' }, el('label', { className: 'field__label', for: 'setting-answer-time' }, t('lobby.answerTime')), answerSelect),
+          el('div', { className: 'field' }, el('label', { className: 'field__label', for: 'setting-guess-time' }, t('lobby.guessTime')), guessSelect)
         ),
         startStatus,
-        startBtn
+        startBtn,
+        langControl
       )
     );
   }

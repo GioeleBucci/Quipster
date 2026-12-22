@@ -12,6 +12,9 @@ export const GUESS_TIME_OPTIONS = [30, 45, 60, 90];
 export const DEFAULT_ANSWER_TIME = 60;
 export const DEFAULT_GUESS_TIME = 60;
 
+export const DEFAULT_LANGUAGE = 'en';
+export const SUPPORTED_LANGUAGES = ['en', 'it'];
+
 export const REVEAL_CARD_DURATION = 11;
 export const SCOREBOARD_DURATION = 8;
 

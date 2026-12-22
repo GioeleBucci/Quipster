@@ -1,5 +1,7 @@
 import { createAvatarSvg } from './avatars.js';
 import { getAvatar } from './constants.js';
+import { LANGUAGE_OPTIONS, t } from './i18n.js';
+import { createQrSvg } from './qrcode.js';
 
 /**
  * Safe DOM element builder. Never uses innerHTML; all strings become text nodes.
@@ -62,6 +64,7 @@ export function createAvatarBadge(avatarIndex, size = 'md') {
 
 export function createPlayerTag(player, { isMe = false, isHost = false, size = 'sm' } = {}) {
   const av = getAvatar(player?.avatar);
+  const name = player?.name || t('player.unknown');
   const tag = el(
     'span',
     {
@@ -69,16 +72,53 @@ export function createPlayerTag(player, { isMe = false, isHost = false, size = '
       style: { '--player-color': av.color }
     },
     createAvatarBadge(player?.avatar, size),
-    el('span', { className: 'player-tag__name' }, player?.name || 'Unknown')
+    el(
+      'span',
+      {
+        className: isHost ? 'player-tag__name player-tag__name--host' : 'player-tag__name',
+        title: isHost ? t('player.hostTitle') : null,
+        'aria-label': isHost ? `${name} (${t('player.hostTitle')})` : null
+      },
+      name
+    )
   );
 
   if (isMe) {
-    tag.appendChild(el('span', { className: 'mini-badge mini-badge--cyan' }, 'YOU'));
-  }
-  if (isHost) {
-    tag.appendChild(el('span', { className: 'mini-badge mini-badge--yellow', title: 'Room Host' }, '★ HOST'));
+    tag.appendChild(el('span', { className: 'mini-badge mini-badge--cyan' }, t('player.you')));
   }
   return tag;
+}
+
+export function createLanguageToggle({ value, onChange, ariaLabel }) {
+  const group = el('div', {
+    className: 'lang-toggle',
+    role: 'radiogroup',
+    'aria-label': ariaLabel || t('lobby.language')
+  });
+
+  for (const opt of LANGUAGE_OPTIONS) {
+    const active = opt.code === value;
+    group.appendChild(
+      el(
+        'button',
+        {
+          type: 'button',
+          className: `lang-toggle__btn ${active ? 'is-active' : ''}`,
+          role: 'radio',
+          'aria-checked': String(active),
+          onClick: () => {
+            if (opt.code !== value && typeof onChange === 'function') {
+              onChange(opt.code);
+            }
+          }
+        },
+        el('span', { 'aria-hidden': 'true' }, opt.flag),
+        el('span', {}, opt.label)
+      )
+    );
+  }
+
+  return group;
 }
 
 export function createTimerBar() {
@@ -127,7 +167,7 @@ export function showToast(message, variant = 'info', durationMs = 3400) {
   }, durationMs);
 }
 
-export function showConfirmModal({ title, body, confirmLabel = 'Confirm', cancelLabel = 'Cancel' }) {
+export function showConfirmModal({ title, body, confirmLabel, cancelLabel }) {
   const backdrop = document.getElementById('modal-backdrop');
   const titleEl = document.getElementById('modal-title');
   const bodyEl = document.getElementById('modal-body');
@@ -138,8 +178,8 @@ export function showConfirmModal({ title, body, confirmLabel = 'Confirm', cancel
 
   titleEl.textContent = title;
   bodyEl.textContent = body;
-  confirmBtn.textContent = confirmLabel;
-  cancelBtn.textContent = cancelLabel;
+  confirmBtn.textContent = confirmLabel || t('app.modalConfirm');
+  cancelBtn.textContent = cancelLabel || t('app.modalCancel');
   backdrop.classList.remove('hidden');
 
   return new Promise((resolve) => {
@@ -167,6 +207,50 @@ export function showConfirmModal({ title, body, confirmLabel = 'Confirm', cancel
     window.addEventListener('keydown', onKey);
     confirmBtn.focus();
   });
+}
+
+export function showQrModal({ url, code }) {
+  const backdrop = document.getElementById('qr-modal-backdrop');
+  const titleEl = document.getElementById('qr-modal-title');
+  const subtitleEl = document.getElementById('qr-modal-subtitle');
+  const frameEl = document.getElementById('qr-modal-frame');
+  const codeEl = document.getElementById('qr-modal-code');
+  const urlEl = document.getElementById('qr-modal-url');
+  const closeBtn = document.getElementById('qr-modal-close');
+  const doneBtn = document.getElementById('qr-modal-done');
+
+  if (!backdrop || !frameEl) return;
+
+  titleEl.textContent = t('lobby.qrTitle');
+  subtitleEl.textContent = t('lobby.qrSubtitle');
+  codeEl.textContent = t('app.roomPill', { code });
+  urlEl.textContent = url;
+  closeBtn.setAttribute('aria-label', t('app.close'));
+  doneBtn.textContent = t('app.close');
+
+  clearNode(frameEl);
+  frameEl.appendChild(createQrSvg(url, { label: t('lobby.qrAria', { code }) }));
+  backdrop.classList.remove('hidden');
+
+  const cleanup = () => {
+    backdrop.classList.add('hidden');
+    closeBtn.removeEventListener('click', cleanup);
+    doneBtn.removeEventListener('click', cleanup);
+    backdrop.removeEventListener('click', onBackdrop);
+    window.removeEventListener('keydown', onKey);
+  };
+  const onBackdrop = (e) => {
+    if (e.target === backdrop) cleanup();
+  };
+  const onKey = (e) => {
+    if (e.key === 'Escape') cleanup();
+  };
+
+  closeBtn.addEventListener('click', cleanup);
+  doneBtn.addEventListener('click', cleanup);
+  backdrop.addEventListener('click', onBackdrop);
+  window.addEventListener('keydown', onKey);
+  closeBtn.focus();
 }
 
 export function sanitizePlayerName(raw) {

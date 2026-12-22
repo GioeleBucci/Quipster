@@ -7,6 +7,7 @@ import {
   timestampToMillis
 } from '../firebase.js';
 import { advanceFromGuessing, endGameEarly } from '../host.js';
+import { t } from '../i18n.js';
 import { playBuzzer, playPop, playSubmit, playTick } from '../sound.js';
 import { isHost, state } from '../state.js';
 import {
@@ -33,11 +34,11 @@ export function mountGuessingView(container) {
   let selectedAnswerId = null;
 
   const timer = createTimerBar();
-  const roundPill = el('span', { className: 'phase-pill' }, `ROUND ${round} · GUESS WHO`);
+  const roundPill = el('span', { className: 'phase-pill' }, t('guessing.pill', { round }));
   const promptBanner = el(
     'div',
     { className: 'prompt-mini' },
-    el('span', { className: 'prompt-mini__label' }, 'PROMPT: '),
+    el('span', { className: 'prompt-mini__label' }, t('guessing.promptPrefix')),
     el('span', {}, room.prompt || '')
   );
 
@@ -81,15 +82,25 @@ export function mountGuessingView(container) {
     selectedAnswerId = next ? next.id : null;
   }
 
+  function getSubmittedCount() {
+    const roomSubmitted =
+      typeof state.room?.submittedCount === 'number' ? state.room.submittedCount : 0;
+    const hostSubmitted =
+      isHost() && state.hostCounts.round === round ? state.hostCounts.guesses : 0;
+    const floor = state.roundData.myGuessSubmitted ? 1 : 0;
+    return Math.max(hostSubmitted, roomSubmitted, floor);
+  }
+
   function renderHostControls() {
     clearNode(hostControlsMount);
     if (!isHost()) return;
 
-    const guessedCount = state.hostCounts.round === round ? state.hostCounts.guesses : null;
+    const total = state.players.length;
+    const submitted = Math.min(total, getSubmittedCount());
     const skipLabel =
-      guessedCount !== null
-        ? `Skip Waiting (${guessedCount}/${state.players.length} in)`
-        : 'Skip Waiting';
+      total > 0
+        ? t('answering.skipWaitingCount', { count: submitted, total })
+        : t('answering.skipWaiting');
 
     const skipBtn = el(
       'button',
@@ -102,7 +113,7 @@ export function mountGuessingView(container) {
           try {
             await advanceFromGuessing();
           } catch (err) {
-            showToast(err?.message || 'Could not advance.', 'error');
+            showToast(err?.message || t('guessing.advanceErr'), 'error');
             skipBtn.disabled = false;
           }
         }
@@ -117,24 +128,24 @@ export function mountGuessingView(container) {
         className: 'btn btn--ghost btn--sm',
         onClick: async () => {
           const ok = await showConfirmModal({
-            title: 'End game now?',
-            body: 'Everyone will jump straight to the final podium with current scores.',
-            confirmLabel: 'End Game'
+            title: t('host.endModalTitle'),
+            body: t('host.endModalBody'),
+            confirmLabel: t('host.endGame')
           });
           if (ok) {
             playPop();
-            endGameEarly().catch((err) => showToast(err?.message || 'Failed to end game.', 'error'));
+            endGameEarly().catch((err) => showToast(err?.message || t('host.endErr'), 'error'));
           }
         }
       },
-      'End Game'
+      t('host.endGame')
     );
 
     hostControlsMount.appendChild(
       el(
         'div',
         { className: 'host-bar' },
-        el('span', { className: 'host-bar__label' }, 'HOST CONTROLS'),
+        el('span', { className: 'host-bar__label' }, t('host.controlsLabel')),
         el('div', { className: 'host-bar__actions' }, skipBtn, endBtn)
       )
     );
@@ -150,7 +161,7 @@ export function mountGuessingView(container) {
           'div',
           { className: 'panel panel--center loading-panel' },
           el('div', { className: 'spinner', 'aria-hidden': 'true' }),
-          el('p', { className: 'loading-panel__text' }, 'Shuffling answers…')
+          el('p', { className: 'loading-panel__text' }, t('guessing.loading'))
         )
       );
       renderHostControls();
@@ -159,30 +170,19 @@ export function mountGuessingView(container) {
 
     if (state.roundData.myGuessSubmitted) {
       const total = state.players.length;
-      const roomSubmitted =
-        typeof state.room?.submittedCount === 'number' ? state.room.submittedCount : null;
-      const hostSubmitted =
-        isHost() && state.hostCounts.round === round ? state.hostCounts.guesses : null;
-
-      let submitted = hostSubmitted !== null ? hostSubmitted : roomSubmitted;
-      if (submitted === null) {
-        submitted = 1;
-      } else {
-        submitted = Math.max(submitted, 1);
-      }
-
+      const submitted = getSubmittedCount();
       const remaining = Math.max(0, total - submitted);
       const waitMsg =
         remaining === 0
-          ? 'Everyone locked in! Starting the big reveal…'
-          : `Waiting for ${remaining} more player${remaining === 1 ? '' : 's'}…`;
+          ? t('guessing.allIn')
+          : t('guessing.waitingFor', { n: remaining });
 
       bodyMount.appendChild(
         el(
           'div',
           { className: 'panel panel--center waiting-card pop-in' },
           el('div', { className: 'waiting-card__emoji', 'aria-hidden': 'true' }, '🕵️'),
-          el('h2', { className: 'section-title' }, 'Guesses Locked In!'),
+          el('h2', { className: 'section-title' }, t('guessing.lockedTitle')),
           el('p', { className: 'waiting-card__sub' }, waitMsg)
         )
       );
@@ -204,16 +204,12 @@ export function mountGuessingView(container) {
 
     const usedUids = new Set(assignments.values());
 
-    // Instruction header
     const instructions = el(
       'p',
       { className: 'guess-instructions' },
-      assignable.length === 0
-        ? 'Only your answer made it in this round — tap Ready to continue!'
-        : 'Tap a card, then tap who you think wrote it. Each player can only be used once.'
+      assignable.length === 0 ? t('guessing.onlyYours') : t('guessing.instructions')
     );
 
-    // Answer card stack
     const cardsList = el('div', { className: 'answer-stack' });
     ordered.forEach((ans, idx) => {
       const isMine = ans.id === state.roundData.myAnswerId;
@@ -232,7 +228,7 @@ export function mountGuessingView(container) {
 
       let slotEl;
       if (isMine) {
-        slotEl = el('span', { className: 'yours-stamp' }, '★ YOURS (cannot assign)');
+        slotEl = el('span', { className: 'yours-stamp' }, t('guessing.yoursStamp'));
       } else if (assignedPlayer) {
         const av = getAvatar(assignedPlayer.avatar);
         const clearBtn = el(
@@ -240,7 +236,7 @@ export function mountGuessingView(container) {
           {
             type: 'button',
             className: 'assigned-pill__clear',
-            'aria-label': `Remove ${assignedPlayer.name} from answer ${idx + 1}`,
+            'aria-label': t('guessing.removeAria', { name: assignedPlayer.name, num: idx + 1 }),
             onClick: (e) => {
               e.stopPropagation();
               playPop();
@@ -262,7 +258,7 @@ export function mountGuessingView(container) {
         slotEl = el(
           'span',
           { className: 'assign-prompt' },
-          isSelected ? '▼ Tap a player below' : 'Tap to assign'
+          isSelected ? t('guessing.tapBelow') : t('guessing.tapToAssign')
         );
       }
 
@@ -301,7 +297,6 @@ export function mountGuessingView(container) {
       cardsList.appendChild(card);
     });
 
-    // Sticky player chip dock + submit button
     const chipDock = el('div', { className: 'panel chip-dock' });
 
     if (assignable.length > 0) {
@@ -309,12 +304,16 @@ export function mountGuessingView(container) {
         el(
           'div',
           { className: 'chip-dock__header' },
-          el('span', { className: 'eyebrow' }, 'TAP A PLAYER TO ASSIGN'),
-          el('span', { className: 'chip-dock__progress' }, `${assignments.size} / ${requiredMatches} matched`)
+          el('span', { className: 'eyebrow' }, t('guessing.dockEyebrow')),
+          el(
+            'span',
+            { className: 'chip-dock__progress' },
+            t('guessing.matched', { count: assignments.size, total: requiredMatches })
+          )
         )
       );
 
-      const chipsGrid = el('div', { className: 'chip-grid', role: 'group', 'aria-label': 'Player chips' });
+      const chipsGrid = el('div', { className: 'chip-grid', role: 'group', 'aria-label': t('guessing.chipsAria') });
       for (const p of candidates) {
         const isUsed = usedUids.has(p.uid);
         const av = getAvatar(p.avatar);
@@ -332,7 +331,7 @@ export function mountGuessingView(container) {
                 pickNextUnassigned(assignable);
               }
               if (!selectedAnswerId) {
-                showToast('Tap an answer card to reassign it first.', 'info');
+                showToast(t('guessing.reassignToast'), 'info');
                 return;
               }
               playPop();
@@ -343,7 +342,7 @@ export function mountGuessingView(container) {
           },
           createAvatarBadge(p.avatar, 'sm'),
           el('span', { className: 'player-chip__name' }, p.name),
-          isUsed ? el('span', { className: 'player-chip__check', 'aria-label': 'Assigned' }, '✓') : null
+          isUsed ? el('span', { className: 'player-chip__check', 'aria-label': t('guessing.assignedAria') }, '✓') : null
         );
         chipsGrid.appendChild(chip);
       }
@@ -353,12 +352,12 @@ export function mountGuessingView(container) {
     const readyToSubmit = assignments.size >= requiredMatches && !submitting;
     const remainingToMatch = Math.max(0, requiredMatches - assignments.size);
     const submitLabel = submitting
-      ? 'LOCKING IN…'
+      ? t('guessing.lockingIn')
       : assignable.length === 0
-        ? 'READY FOR REVEAL!'
+        ? t('guessing.readyBtn')
         : remainingToMatch > 0
-          ? `MATCH ${remainingToMatch} MORE TO SUBMIT`
-          : 'LOCK IN GUESSES!';
+          ? t('guessing.matchMoreBtn', { n: remainingToMatch })
+          : t('guessing.submitBtn');
 
     const submitBtn = el(
       'button',
@@ -390,8 +389,8 @@ export function mountGuessingView(container) {
             submitting = false;
             showToast(
               err?.code === 'permission-denied'
-                ? 'Time expired or guesses already submitted!'
-                : err?.message || 'Could not submit guesses.',
+                ? t('guessing.errClosed')
+                : err?.message || t('guessing.errGeneric'),
               'error'
             );
             renderBody();
@@ -433,7 +432,7 @@ export function mountGuessingView(container) {
       renderBody();
     } catch (err) {
       if (!destroyed) {
-        showToast(err?.message || 'Failed to load answers.', 'error');
+        showToast(err?.message || t('guessing.loadErr'), 'error');
       }
     }
   }

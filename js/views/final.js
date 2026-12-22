@@ -1,6 +1,7 @@
 import { getAvatar } from '../constants.js';
 import { launchConfetti, stopConfetti } from '../confetti.js';
 import { playAgainAsHost } from '../host.js';
+import { t } from '../i18n.js';
 import { playFanfare, playPop } from '../sound.js';
 import { isHost, leaveRoomLocal, state } from '../state.js';
 import {
@@ -38,10 +39,10 @@ export function mountFinalView(container, { onRoomError }) {
     const tiedWinners = sorted.filter((p) => (room.scores?.[p.uid] ?? 0) === topScore);
     const headline =
       tiedWinners.length > 1
-        ? `IT'S A TIE! (${tiedWinners.map((p) => p.name).join(' & ')})`
+        ? t('final.tie', { names: tiedWinners.map((p) => p.name).join(' & ') })
         : winner
-          ? `${winner.name} WINS!`
-          : 'GAME OVER!';
+          ? t('final.wins', { name: winner.name })
+          : t('final.gameOver');
 
     // Podium visual order: 2nd | 1st | 3rd
     const podiumOrder = [
@@ -50,7 +51,7 @@ export function mountFinalView(container, { onRoomError }) {
       { place: 3, player: sorted[2], medal: '🥉', heightClass: 'podium__col--3' }
     ].filter((slot) => Boolean(slot.player));
 
-    const podiumEl = el('div', { className: 'podium', 'aria-label': 'Final podium' });
+    const podiumEl = el('div', { className: 'podium', 'aria-label': t('final.podiumAria') });
     for (const slot of podiumOrder) {
       const av = getAvatar(slot.player.avatar);
       const pts = room.scores?.[slot.player.uid] ?? 0;
@@ -68,7 +69,7 @@ export function mountFinalView(container, { onRoomError }) {
             'div',
             { className: 'podium__block' },
             el('span', { className: 'podium__place' }, `#${slot.place}`),
-            el('span', { className: 'podium__pts' }, `${pts} pt${pts === 1 ? '' : 's'}`)
+            el('span', { className: 'podium__pts' }, t('final.pts', { n: pts }))
           )
         )
       );
@@ -100,18 +101,18 @@ export function mountFinalView(container, { onRoomError }) {
             if (creatingNext) return;
             creatingNext = true;
             playAgainBtn.disabled = true;
-            playAgainBtn.textContent = 'CREATING NEW ROOM…';
+            playAgainBtn.textContent = t('final.creatingNext');
             playPop();
             try {
               await playAgainAsHost(onRoomError);
             } catch (err) {
               creatingNext = false;
-              showToast(err?.message || 'Could not create new room.', 'error');
+              showToast(err?.message || t('final.createNextErr'), 'error');
               render();
             }
           }
         },
-        creatingNext ? 'CREATING NEW ROOM…' : 'PLAY AGAIN!'
+        creatingNext ? t('final.creatingNext') : t('final.playAgain')
       );
       actionsEl.appendChild(playAgainBtn);
     } else {
@@ -120,8 +121,8 @@ export function mountFinalView(container, { onRoomError }) {
           'p',
           { className: 'waiting-banner' },
           room.nextRoom
-            ? `Joining new room ${room.nextRoom}…`
-            : 'Waiting for the host to start another game…'
+            ? t('final.joiningNext', { code: room.nextRoom })
+            : t('final.waitingNext')
         )
       );
     }
@@ -137,7 +138,7 @@ export function mountFinalView(container, { onRoomError }) {
             leaveRoomLocal();
           }
         },
-        'Back to Home'
+        t('final.backHome')
       )
     );
 
@@ -145,7 +146,7 @@ export function mountFinalView(container, { onRoomError }) {
       el(
         'div',
         { className: 'hero-title' },
-        el('div', { className: 'hero-eyebrow' }, 'FINAL RESULTS'),
+        el('div', { className: 'hero-eyebrow' }, t('final.eyebrow')),
         el('h1', { className: 'display-title display-title--sm' }, headline)
       )
     );
@@ -154,7 +155,7 @@ export function mountFinalView(container, { onRoomError }) {
       el(
         'div',
         { className: 'panel stack stack--sm' },
-        el('h2', { className: 'section-title' }, 'Full Standings'),
+        el('h2', { className: 'section-title' }, t('final.fullStandings')),
         fullBoard
       )
     );

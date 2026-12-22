@@ -1,13 +1,26 @@
-import { MAX_NAME_LENGTH, ROOM_CODE_LENGTH } from '../constants.js';
+import {
+  DEFAULT_ANSWER_TIME,
+  DEFAULT_GUESS_TIME,
+  MAX_NAME_LENGTH,
+  ROOM_CODE_LENGTH
+} from '../constants.js';
 import { createRoom, joinRoom, normalizeRoomCode } from '../firebase.js';
+import { getActiveLanguage, t } from '../i18n.js';
 import { playJoin, playPop } from '../sound.js';
 import {
   enterRoom,
   loadSavedProfile,
   savePlayerProfile,
+  setPreferredLanguage,
   state
 } from '../state.js';
-import { clearNode, el, sanitizePlayerName, showToast } from '../ui.js';
+import {
+  clearNode,
+  createLanguageToggle,
+  el,
+  sanitizePlayerName,
+  showToast
+} from '../ui.js';
 
 export function mountLandingView(container, { onRoomError }) {
   clearNode(container);
@@ -18,14 +31,15 @@ export function mountLandingView(container, { onRoomError }) {
 
   const errorBox = el('div', { className: 'inline-error hidden', role: 'alert' });
 
+  const initialName = typeof state.draftName === 'string' ? state.draftName : saved.name;
   const nameInput = el('input', {
     id: 'player-name-input',
     type: 'text',
     className: 'input',
-    placeholder: 'e.g. Captain Chaos',
+    placeholder: t('landing.namePlaceholder'),
     maxlength: MAX_NAME_LENGTH,
     autocomplete: 'nickname',
-    value: saved.name
+    value: initialName
   });
 
   const codeInput = el('input', {
@@ -46,12 +60,15 @@ export function mountLandingView(container, { onRoomError }) {
     clearError();
   });
 
-  nameInput.addEventListener('input', () => clearError());
+  nameInput.addEventListener('input', () => {
+    state.draftName = nameInput.value;
+    clearError();
+  });
 
   const codeGroup = el(
     'div',
     { className: `field ${mode === 'join' ? '' : 'hidden'}` },
-    el('label', { className: 'field__label', for: 'room-code-input' }, '4-Letter Room Code'),
+    el('label', { className: 'field__label', for: 'room-code-input' }, t('landing.codeLabel')),
     codeInput
   );
 
@@ -63,7 +80,7 @@ export function mountLandingView(container, { onRoomError }) {
       'aria-pressed': String(mode === 'create'),
       onClick: () => setMode('create')
     },
-    'Host a Room'
+    t('landing.tabCreate')
   );
 
   const tabJoin = el(
@@ -74,7 +91,7 @@ export function mountLandingView(container, { onRoomError }) {
       'aria-pressed': String(mode === 'join'),
       onClick: () => setMode('join')
     },
-    'Join a Room'
+    t('landing.tabJoin')
   );
 
   const submitBtn = el(
@@ -83,7 +100,22 @@ export function mountLandingView(container, { onRoomError }) {
       type: 'submit',
       className: 'btn btn--lg btn--yellow btn--full'
     },
-    mode === 'create' ? 'CREATE ROOM' : 'JOIN GAME'
+    mode === 'create' ? t('landing.createBtn') : t('landing.joinBtn')
+  );
+
+  const languageGroup = el(
+    'div',
+    { className: `lang-field lang-field--landing ${mode === 'create' ? '' : 'hidden'}` },
+    el('span', { className: 'field__label' }, t('landing.languageLabel')),
+    createLanguageToggle({
+      value: getActiveLanguage(),
+      ariaLabel: t('landing.languageAria'),
+      onChange: (lang) => {
+        playPop();
+        state.draftName = nameInput.value;
+        setPreferredLanguage(lang);
+      }
+    })
   );
 
   function setMode(nextMode) {
@@ -94,7 +126,8 @@ export function mountLandingView(container, { onRoomError }) {
     tabJoin.classList.toggle('is-active', mode === 'join');
     tabJoin.setAttribute('aria-pressed', String(mode === 'join'));
     codeGroup.classList.toggle('hidden', mode !== 'join');
-    submitBtn.textContent = mode === 'create' ? 'CREATE ROOM' : 'JOIN GAME';
+    languageGroup.classList.toggle('hidden', mode !== 'create');
+    submitBtn.textContent = mode === 'create' ? t('landing.createBtn') : t('landing.joinBtn');
     clearError();
     if (mode === 'join') codeInput.focus();
   }
@@ -121,11 +154,12 @@ export function mountLandingView(container, { onRoomError }) {
 
         const cleanName = sanitizePlayerName(nameInput.value);
         if (!cleanName) {
-          showError('Pick a display name (1–16 characters) so your friends know who you are!');
+          showError(t('landing.errName'));
           nameInput.focus();
           return;
         }
         nameInput.value = cleanName;
+        state.draftName = cleanName;
         // Initial avatar is auto-deduplicated and editable once inside the lobby.
         const initialAvatar = saved.avatar;
         savePlayerProfile(cleanName, initialAvatar);
@@ -133,7 +167,7 @@ export function mountLandingView(container, { onRoomError }) {
         if (mode === 'join') {
           const code = normalizeRoomCode(codeInput.value);
           if (code.length !== ROOM_CODE_LENGTH) {
-            showError('Enter a valid 4-letter room code.');
+            showError(t('landing.errCode'));
             codeInput.focus();
             return;
           }
@@ -141,14 +175,19 @@ export function mountLandingView(container, { onRoomError }) {
 
         busy = true;
         submitBtn.disabled = true;
-        submitBtn.textContent = mode === 'create' ? 'OPENING STAGE…' : 'JOINING…';
+        submitBtn.textContent = mode === 'create' ? t('landing.opening') : t('landing.joining');
 
         try {
           if (mode === 'create') {
             const code = await createRoom({
               hostUid: state.uid,
               playerName: cleanName,
-              avatar: initialAvatar
+              avatar: initialAvatar,
+              settings: {
+                answerTime: DEFAULT_ANSWER_TIME,
+                guessTime: DEFAULT_GUESS_TIME,
+                language: getActiveLanguage()
+              }
             });
             state.prefillJoinCode = '';
             playJoin();
@@ -164,29 +203,30 @@ export function mountLandingView(container, { onRoomError }) {
             state.prefillJoinCode = '';
             playJoin();
             if (result.rejoined) {
-              showToast(`Welcome back to room ${result.code}!`, 'success');
+              showToast(t('landing.welcomeBack', { code: result.code }), 'success');
             }
             enterRoom(result.code, onRoomError);
           }
         } catch (err) {
-          showError(err?.message || 'Something went wrong. Please try again.');
+          showError(err?.message || t('landing.errGeneric'));
           busy = false;
           submitBtn.disabled = false;
-          submitBtn.textContent = mode === 'create' ? 'CREATE ROOM' : 'JOIN GAME';
+          submitBtn.textContent = mode === 'create' ? t('landing.createBtn') : t('landing.joinBtn');
         }
       }
     },
-    el('div', { className: 'tab-bar', role: 'group', 'aria-label': 'Game mode' }, tabCreate, tabJoin),
+    el('div', { className: 'tab-bar', role: 'group', 'aria-label': t('landing.modeAria') }, tabCreate, tabJoin),
     codeGroup,
     el(
       'div',
       { className: 'field' },
-      el('label', { className: 'field__label', for: 'player-name-input' }, 'Your Name (max 16)'),
+      el('label', { className: 'field__label', for: 'player-name-input' }, t('landing.nameLabel')),
       nameInput
     ),
-    el('p', { className: 'muted-note' }, 'You’ll pick your unique avatar once you’re inside the lobby.'),
+    el('p', { className: 'muted-note' }, t('landing.avatarHint')),
     errorBox,
-    submitBtn
+    submitBtn,
+    languageGroup
   );
 
   const hero = el(
@@ -195,13 +235,9 @@ export function mountLandingView(container, { onRoomError }) {
     el(
       'div',
       { className: 'hero-title' },
-      el('div', { className: 'hero-eyebrow' }, 'THE PARTY GUESSING GAME'),
-      el('h1', { className: 'display-title' }, 'WHO WROTE THAT?!'),
-      el(
-        'p',
-        { className: 'hero-subtitle' },
-        'Write anonymous answers. Expose your friends. 3–8 players on their phones.'
-      )
+      el('div', { className: 'hero-eyebrow' }, t('landing.eyebrow')),
+      el('h1', { className: 'display-title' }, t('app.brand')),
+      el('p', { className: 'hero-subtitle' }, t('landing.subtitle'))
     ),
     el('div', { className: 'panel' }, form)
   );

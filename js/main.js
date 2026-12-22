@@ -6,6 +6,7 @@ import {
   timestampToMillis
 } from './firebase.js';
 import { stopHostController, syncHostController } from './host.js';
+import { getActiveLanguage, t } from './i18n.js';
 import { isMuted, playPop, toggleMute } from './sound.js';
 import {
   followNextRoom,
@@ -29,23 +30,40 @@ const roomPillEl = document.getElementById('room-pill');
 const soundToggleEl = document.getElementById('sound-toggle');
 const soundIconEl = document.getElementById('sound-icon');
 const offlineBannerEl = document.getElementById('offline-banner');
+const offlineBannerTextEl = document.getElementById('offline-banner-text');
 const takeoverBannerEl = document.getElementById('takeover-banner');
+const takeoverTextEl = document.getElementById('takeover-text');
 const takeoverBtnEl = document.getElementById('takeover-btn');
 const brandLinkEl = document.getElementById('brand-link');
+const brandTextEl = document.getElementById('brand-text');
 
 let activeView = null;
 let activeViewKey = '';
+let activeViewLang = '';
 let takingOver = false;
 
 function handleRoomError(message) {
-  showToast(message || 'Connection issue.', 'error', 4500);
+  showToast(message || t('app.connectionIssue'), 'error', 4500);
 }
 
 function updateSoundButton() {
   const muted = isMuted();
   soundIconEl.textContent = muted ? '🔇' : '🔊';
   soundToggleEl.setAttribute('aria-pressed', String(muted));
-  soundToggleEl.setAttribute('aria-label', muted ? 'Unmute sound effects' : 'Mute sound effects');
+  soundToggleEl.setAttribute('aria-label', muted ? t('app.unmuteSound') : t('app.muteSound'));
+  soundToggleEl.setAttribute('title', t('app.toggleSound'));
+}
+
+function updateChromeLanguage() {
+  const lang = getActiveLanguage();
+  document.documentElement.lang = lang;
+  document.title = t('app.title');
+  if (brandTextEl) brandTextEl.textContent = t('app.brand');
+  if (brandLinkEl) brandLinkEl.setAttribute('aria-label', t('app.brandHome'));
+  if (offlineBannerTextEl) offlineBannerTextEl.textContent = t('app.offlineBanner');
+  if (takeoverTextEl) takeoverTextEl.textContent = t('app.takeoverBanner');
+  if (takeoverBtnEl && !takingOver) takeoverBtnEl.textContent = t('app.takeoverBtn');
+  updateSoundButton();
 }
 
 function updateOfflineBanner() {
@@ -66,13 +84,14 @@ function updateTakeoverBanner() {
   if (!overdue) {
     takingOver = false;
     takeoverBtnEl.disabled = false;
-    takeoverBtnEl.textContent = 'Take Over';
+    takeoverBtnEl.textContent = t('app.takeoverBtn');
   }
 }
 
 function updateTopbar() {
   if (state.roomCode) {
-    roomPillEl.textContent = `ROOM ${state.roomCode}`;
+    roomPillEl.textContent = t('app.roomPill', { code: state.roomCode });
+    roomPillEl.setAttribute('aria-label', t('app.roomPillAria', { code: state.roomCode }));
     roomPillEl.classList.remove('hidden');
   } else {
     roomPillEl.textContent = '';
@@ -81,6 +100,13 @@ function updateTopbar() {
 }
 
 function renderCurrentView(reason = 'update') {
+  const lang = getActiveLanguage();
+  const langChanged = lang !== activeViewLang;
+  if (langChanged) {
+    activeViewLang = lang;
+    updateChromeLanguage();
+  }
+
   updateTopbar();
   updateTakeoverBanner();
 
@@ -96,7 +122,7 @@ function renderCurrentView(reason = 'update') {
     nextKey = `${state.roomCode}:${state.room.phase}:${state.room.round}`;
   }
 
-  if (nextKey === activeViewKey && activeView) {
+  if (nextKey === activeViewKey && !langChanged && activeView) {
     activeView.update(reason);
     return;
   }
@@ -114,7 +140,7 @@ function renderCurrentView(reason = 'update') {
         'section',
         { className: 'panel panel--center loading-panel' },
         el('div', { className: 'spinner', 'aria-hidden': 'true' }),
-        el('p', { className: 'loading-panel__text' }, `Joining room ${state.roomCode}…`)
+        el('p', { className: 'loading-panel__text' }, t('app.joiningRoom', { code: state.roomCode }))
       )
     );
     return;
@@ -151,28 +177,24 @@ function renderSetupRequiredScreen() {
       el(
         'div',
         { className: 'hero-title' },
-        el('div', { className: 'hero-eyebrow' }, 'ALMOST READY TO PLAY'),
-        el('h1', { className: 'display-title display-title--sm' }, 'WHO WROTE THAT?!')
+        el('div', { className: 'hero-eyebrow' }, t('setup.eyebrow')),
+        el('h1', { className: 'display-title display-title--sm' }, t('app.brand'))
       ),
       el(
         'div',
         { className: 'panel stack stack--sm' },
-        el('h2', { className: 'section-title' }, 'Firebase Config Needed'),
-        el(
-          'p',
-          {},
-          'Paste your Firebase Spark-plan web app config into firebase-config.js, enable Anonymous Auth, and publish firestore.rules.'
-        ),
+        el('h2', { className: 'section-title' }, t('setup.title')),
+        el('p', {}, t('setup.desc')),
         el(
           'ol',
           { className: 'setup-list' },
-          el('li', {}, 'Create a free Spark project in the Firebase Console.'),
-          el('li', {}, 'Register a Web App and copy firebaseConfig into firebase-config.js.'),
-          el('li', {}, 'Enable Authentication → Sign-in method → Anonymous.'),
-          el('li', {}, 'Create Cloud Firestore (Production mode) and publish firestore.rules.'),
-          el('li', {}, 'Reload this page and start hosting!')
+          el('li', {}, t('setup.step1')),
+          el('li', {}, t('setup.step2')),
+          el('li', {}, t('setup.step3')),
+          el('li', {}, t('setup.step4')),
+          el('li', {}, t('setup.step5'))
         ),
-        el('p', { className: 'muted-note' }, 'See README.md for the complete walkthrough, App Check setup, and testing checklist.')
+        el('p', { className: 'muted-note' }, t('setup.readmeNote'))
       )
     )
   );
@@ -184,8 +206,8 @@ function renderFatalAuthError(err) {
     el(
       'section',
       { className: 'panel panel--center stack stack--sm' },
-      el('h2', { className: 'section-title' }, 'Could Not Connect to Firebase'),
-      el('p', { className: 'muted-note' }, err?.message || 'Check your Firebase config and Anonymous Auth setting.'),
+      el('h2', { className: 'section-title' }, t('auth.errTitle')),
+      el('p', { className: 'muted-note' }, err?.message || t('auth.errDesc')),
       el(
         'button',
         {
@@ -193,14 +215,14 @@ function renderFatalAuthError(err) {
           className: 'btn btn--yellow',
           onClick: () => window.location.reload()
         },
-        'Retry'
+        t('auth.retry')
       )
     )
   );
 }
 
 async function bootstrap() {
-  updateSoundButton();
+  updateChromeLanguage();
   updateOfflineBanner();
 
   soundToggleEl.addEventListener('click', () => {
@@ -210,7 +232,7 @@ async function bootstrap() {
 
   window.addEventListener('online', () => {
     updateOfflineBanner();
-    showToast('Back online!', 'success');
+    showToast(t('app.backOnline'), 'success');
   });
   window.addEventListener('offline', updateOfflineBanner);
 
@@ -226,19 +248,19 @@ async function bootstrap() {
     if (takingOver || !state.roomCode || !state.uid) return;
     takingOver = true;
     takeoverBtnEl.disabled = true;
-    takeoverBtnEl.textContent = 'Taking over…';
+    takeoverBtnEl.textContent = t('app.takingOver');
     playPop();
     try {
       await takeOverHost(state.roomCode, state.uid);
-      showToast('You are now the host!', 'success');
+      showToast(t('app.nowHost'), 'success');
     } catch (err) {
       takingOver = false;
       takeoverBtnEl.disabled = false;
-      takeoverBtnEl.textContent = 'Take Over';
+      takeoverBtnEl.textContent = t('app.takeoverBtn');
       showToast(
         err?.code === 'permission-denied'
-          ? 'Wait a couple more seconds for server time to catch up, then try again.'
-          : err?.message || 'Could not take over host.',
+          ? t('app.takeoverWait')
+          : err?.message || t('app.takeoverFailed'),
         'error'
       );
     }

@@ -647,6 +647,11 @@ body {
   white-space: nowrap;
 }
 
+.player-tag__name--host {
+  color: var(--yellow);
+  text-shadow: 1.5px 1.5px 0 var(--ink);
+}
+
 .mini-badge {
   display: inline-block;
   padding: 2px 8px;
@@ -761,6 +766,56 @@ body {
   display: flex;
   justify-content: center;
   padding-top: 4px;
+}
+
+/* Language segmented toggle */
+.lang-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.lang-field--landing {
+  padding-top: 6px;
+  border-top: 2px dashed rgba(255, 255, 255, 0.14);
+}
+
+.lang-toggle {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  padding: 5px;
+  background: var(--ink);
+  border-radius: var(--radius-md);
+}
+
+.lang-toggle__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 48px;
+  padding: 6px 12px;
+  border: 2px solid transparent;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--text-muted);
+  font-family: var(--font-body);
+  font-size: 0.98rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.16s ease, color 0.16s ease, transform 0.12s var(--spring);
+}
+
+.lang-toggle__btn:active {
+  transform: scale(0.97);
+}
+
+.lang-toggle__btn.is-active {
+  background: var(--cyan);
+  color: var(--ink);
+  border-color: var(--ink);
+  box-shadow: 0 3px 0 #090315;
 }
 
 /* =========================================
@@ -1561,6 +1616,60 @@ body {
   justify-content: flex-end;
   gap: 10px;
   margin-top: 6px;
+}
+
+.qr-modal {
+  align-items: center;
+  text-align: center;
+  gap: 14px;
+}
+
+.qr-modal__header {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.qr-modal__close {
+  font-size: 1.6rem;
+  line-height: 1;
+}
+
+.qr-frame {
+  width: min(100%, 260px);
+  aspect-ratio: 1;
+  padding: 10px;
+  background: #ffffff;
+  border: 4px solid var(--ink);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow);
+  display: grid;
+  place-items: center;
+}
+
+.qr-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.qr-modal__code {
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  letter-spacing: 0.12em;
+  color: var(--yellow);
+  text-shadow: 2px 2px 0 var(--ink);
+}
+
+.qr-modal__url {
+  margin: 0;
+  width: 100%;
+  font-size: 0.82rem;
+  color: var(--text-muted);
+  word-break: break-all;
+  user-select: all;
 }
 
 /* =========================================

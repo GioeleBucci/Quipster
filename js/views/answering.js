@@ -5,6 +5,7 @@ import {
   timestampToMillis
 } from '../firebase.js';
 import { advanceFromAnswering, endGameEarly } from '../host.js';
+import { t } from '../i18n.js';
 import { playBuzzer, playPop, playSubmit, playTick } from '../sound.js';
 import { isHost, state } from '../state.js';
 import {
@@ -27,7 +28,11 @@ export function mountAnsweringView(container) {
 
   const timer = createTimerBar();
 
-  const roundPill = el('span', { className: 'phase-pill' }, `ROUND ${round} OF ${room.totalRounds}`);
+  const roundPill = el(
+    'span',
+    { className: 'phase-pill' },
+    t('answering.pill', { round, total: room.totalRounds })
+  );
   const promptText = el('h1', { className: 'prompt-card__text' }, room.prompt || '');
 
   const textarea = el('textarea', {
@@ -35,7 +40,7 @@ export function mountAnsweringView(container) {
     className: 'textarea',
     rows: 3,
     maxlength: MAX_ANSWER_LENGTH,
-    placeholder: 'Type something hilarious… (keep it secret!)'
+    placeholder: t('answering.placeholder')
   });
 
   const counter = el('span', { className: 'char-counter', 'aria-live': 'polite' }, `0 / ${MAX_ANSWER_LENGTH}`);
@@ -47,7 +52,7 @@ export function mountAnsweringView(container) {
       type: 'submit',
       className: 'btn btn--lg btn--pink btn--full'
     },
-    'SUBMIT ANSWER'
+    t('answering.submitBtn')
   );
 
   function updateCounter() {
@@ -70,7 +75,7 @@ export function mountAnsweringView(container) {
 
         const clean = sanitizeAnswerText(textarea.value);
         if (!clean) {
-          inlineError.textContent = 'Write an answer before submitting!';
+          inlineError.textContent = t('answering.errEmpty');
           inlineError.classList.remove('hidden');
           textarea.focus();
           return;
@@ -78,7 +83,7 @@ export function mountAnsweringView(container) {
 
         submitting = true;
         submitBtn.disabled = true;
-        submitBtn.textContent = 'SENDING…';
+        submitBtn.textContent = t('answering.sending');
 
         try {
           const answerId = await submitAnswerBatch({
@@ -94,11 +99,11 @@ export function mountAnsweringView(container) {
         } catch (err) {
           submitting = false;
           submitBtn.disabled = false;
-          submitBtn.textContent = 'SUBMIT ANSWER';
+          submitBtn.textContent = t('answering.submitBtn');
           inlineError.textContent =
             err?.code === 'permission-denied'
-              ? 'Time is up or you already submitted for this round!'
-              : err?.message || 'Failed to send answer. Try again.';
+              ? t('answering.errClosed')
+              : err?.message || t('answering.errGeneric');
           inlineError.classList.remove('hidden');
         }
       }
@@ -106,7 +111,7 @@ export function mountAnsweringView(container) {
     el(
       'div',
       { className: 'field-header' },
-      el('label', { className: 'field__label', for: 'answer-input' }, 'Your Secret Answer'),
+      el('label', { className: 'field__label', for: 'answer-input' }, t('answering.inputLabel')),
       counter
     ),
     textarea,
@@ -119,7 +124,7 @@ export function mountAnsweringView(container) {
     'div',
     { className: 'panel panel--center waiting-card pop-in hidden' },
     el('div', { className: 'waiting-card__emoji', 'aria-hidden': 'true' }, '🤐'),
-    el('h2', { className: 'section-title' }, 'Submitted!'),
+    el('h2', { className: 'section-title' }, t('answering.submittedTitle')),
     waitingText
   );
 
@@ -132,7 +137,7 @@ export function mountAnsweringView(container) {
     el(
       'div',
       { className: 'prompt-card' },
-      el('span', { className: 'prompt-card__label' }, 'PROMPT'),
+      el('span', { className: 'prompt-card__label' }, t('answering.promptLabel')),
       promptText
     ),
     formWrap,
@@ -142,40 +147,35 @@ export function mountAnsweringView(container) {
 
   container.appendChild(root);
 
+  function getSubmittedCount() {
+    const roomSubmitted =
+      typeof state.room?.submittedCount === 'number' ? state.room.submittedCount : 0;
+    const hostSubmitted =
+      isHost() && state.hostCounts.round === round ? state.hostCounts.answers : 0;
+    const floor = state.roundData.myAnswerSubmitted ? 1 : 0;
+    return Math.max(hostSubmitted, roomSubmitted, floor);
+  }
+
   function renderWaitingMessage() {
     const total = state.players.length;
-    const roomSubmitted =
-      typeof state.room?.submittedCount === 'number' ? state.room.submittedCount : null;
-    const hostSubmitted =
-      isHost() && state.hostCounts.round === round ? state.hostCounts.answers : null;
-
-    let submitted = hostSubmitted !== null ? hostSubmitted : roomSubmitted;
-    if (submitted === null) {
-      submitted = state.roundData.myAnswerSubmitted ? 1 : 0;
-    } else if (state.roundData.myAnswerSubmitted) {
-      submitted = Math.max(submitted, 1);
-    }
-
+    const submitted = getSubmittedCount();
     const remaining = Math.max(0, total - submitted);
     waitingText.textContent =
       remaining === 0
-        ? 'Everyone is in! Moving to guessing…'
-        : `Waiting for ${remaining} more player${remaining === 1 ? '' : 's'}…`;
+        ? t('answering.allIn')
+        : t('answering.waitingFor', { n: remaining });
   }
 
   function renderHostControls() {
     clearNode(hostControlsMount);
     if (!isHost()) return;
 
-    const remaining =
-      state.hostCounts.round === round
-        ? Math.max(0, state.players.length - state.hostCounts.answers)
-        : null;
-
+    const total = state.players.length;
+    const submitted = Math.min(total, getSubmittedCount());
     const skipLabel =
-      remaining !== null
-        ? `Skip Waiting (${state.hostCounts.answers}/${state.players.length} in)`
-        : 'Skip Waiting';
+      total > 0
+        ? t('answering.skipWaitingCount', { count: submitted, total })
+        : t('answering.skipWaiting');
 
     const skipBtn = el(
       'button',
@@ -188,7 +188,7 @@ export function mountAnsweringView(container) {
           try {
             await advanceFromAnswering();
           } catch (err) {
-            showToast(err?.message || 'Could not skip phase.', 'error');
+            showToast(err?.message || t('answering.skipErr'), 'error');
             skipBtn.disabled = false;
           }
         }
@@ -203,24 +203,24 @@ export function mountAnsweringView(container) {
         className: 'btn btn--ghost btn--sm',
         onClick: async () => {
           const ok = await showConfirmModal({
-            title: 'End game now?',
-            body: 'Everyone will jump straight to the final podium with current scores.',
-            confirmLabel: 'End Game'
+            title: t('host.endModalTitle'),
+            body: t('host.endModalBody'),
+            confirmLabel: t('host.endGame')
           });
           if (ok) {
             playPop();
-            endGameEarly().catch((err) => showToast(err?.message || 'Failed to end game.', 'error'));
+            endGameEarly().catch((err) => showToast(err?.message || t('host.endErr'), 'error'));
           }
         }
       },
-      'End Game'
+      t('host.endGame')
     );
 
     hostControlsMount.appendChild(
       el(
         'div',
         { className: 'host-bar' },
-        el('span', { className: 'host-bar__label' }, 'HOST CONTROLS'),
+        el('span', { className: 'host-bar__label' }, t('host.controlsLabel')),
         el('div', { className: 'host-bar__actions' }, skipBtn, endBtn)
       )
     );
