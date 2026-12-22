@@ -16,7 +16,15 @@ function ensureContext() {
   return audioCtx;
 }
 
-function playTone({ freq, endFreq = null, duration = 0.12, type = 'triangle', gain = 0.14, delay = 0 }) {
+function playTone({
+  freq,
+  endFreq = null,
+  duration = 0.12,
+  type = 'triangle',
+  gain = 0.14,
+  delay = 0,
+  filterFreq = null
+}) {
   const ctx = ensureContext();
   if (!ctx) return;
 
@@ -34,7 +42,15 @@ function playTone({ freq, endFreq = null, duration = 0.12, type = 'triangle', ga
   amp.gain.exponentialRampToValueAtTime(gain, now + 0.015);
   amp.gain.exponentialRampToValueAtTime(0.0001, now + duration);
 
-  osc.connect(amp);
+  if (filterFreq !== null) {
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(filterFreq, now);
+    osc.connect(filter);
+    filter.connect(amp);
+  } else {
+    osc.connect(amp);
+  }
   amp.connect(ctx.destination);
   osc.start(now);
   osc.stop(now + duration + 0.02);
@@ -239,13 +255,55 @@ export function playAwardReveal(awardId) {
       });
     });
   } else if (awardId === 'final_leaderboard_intro') {
-    // Dramatic gala timpani swell + golden brass chord
-    [0, 0.16, 0.3, 0.42].forEach((d, idx) => {
-      playTone({ freq: 130 + idx * 18, endFreq: 95, duration: 0.1, type: 'triangle', gain: 0.1, delay: d });
+    // Royal gala timpani roll + brass trumpet fanfare + grand finale chord & shimmer
+    const playBrass = (freq, delay, duration, gain = 0.09) => {
+      playTone({ freq, duration, type: 'sawtooth', gain: gain * 0.65, delay, filterFreq: 1950 });
+      playTone({ freq, duration, type: 'triangle', gain, delay });
+    };
+
+    // Accelerating timpani pickup
+    [0, 0.13, 0.24, 0.33, 0.41].forEach((d, idx) => {
+      playTone({
+        freq: 122 + idx * 14,
+        endFreq: 86,
+        duration: 0.11,
+        type: 'triangle',
+        gain: 0.095 + idx * 0.012,
+        delay: d
+      });
     });
-    [261.63, 392.0, 523.25, 659.25, 783.99].forEach((freq) => {
-      playTone({ freq, duration: 0.65, type: 'triangle', gain: 0.09, delay: 0.52 });
+
+    // Heroic trumpet call: G4 -> C5 -> E5 -> G5 -> E5 -> C6!
+    playBrass(392.0, 0.46, 0.14, 0.095);
+    playBrass(523.25, 0.58, 0.14, 0.105);
+    playBrass(659.25, 0.7, 0.14, 0.11);
+    playBrass(783.99, 0.82, 0.24, 0.115);
+    playBrass(659.25, 1.04, 0.12, 0.1);
+
+    // Grand multi-octave finale chord with bass timpani hit
+    playTone({ freq: 130.81, endFreq: 98.0, duration: 0.32, type: 'triangle', gain: 0.14, delay: 1.15 });
+    [
+      { freq: 261.63, gain: 0.065 },
+      { freq: 392.0, gain: 0.065 },
+      { freq: 523.25, gain: 0.085 },
+      { freq: 659.25, gain: 0.08 },
+      { freq: 783.99, gain: 0.08 },
+      { freq: 1046.5, gain: 0.095 }
+    ].forEach(({ freq, gain }) => {
+      playBrass(freq, 1.15, 0.95, gain);
     });
+
+    // Sparkling high gala glints over the sustained chord
+    [
+      { freq: 1567.98, delay: 1.24 },
+      { freq: 2093.0, delay: 1.35 },
+      { freq: 2637.02, delay: 1.48 }
+    ].forEach(({ freq, delay }) => {
+      playTone({ freq, duration: 0.36, type: 'sine', gain: 0.045, delay });
+    });
+
+    vibrate([30, 35, 30, 35, 45, 50, 110]);
+    return;
   } else {
     playFanfare();
     return;
