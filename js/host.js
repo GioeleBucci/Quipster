@@ -1,0 +1,526 @@
+import {
+  DEFAULT_ANSWER_TIME,
+  DEFAULT_GUESS_TIME,
+  MIN_PLAYERS,
+  POINTS_PER_CORRECT_GUESS,
+  REVEAL_CARD_DURATION,
+  SCOREBOARD_DURATION
+} from './constants.js';
+import {
+  createRoom,
+  fetchRoundAnswers,
+  fetchRoundAuthors,
+  fetchRoundGuesses,
+  runRoomTransaction,
+  subscribeRoundAnswers,
+  subscribeRoundAuthors,
+  subscribeRoundGuesses,
+  timestampAfterSeconds,
+  timestampToMillis,
+  updateRoomFields
+} from './firebase.js';
+import {
+  enterRoom,
+  getMe,
+  isHost,
+  loadPrompts,
+  loadSavedProfile,
+  notifyState,
+  state
+} from './state.js';
+
+let activeKey = '';
+let unsubAnswers = null;
+let unsubAuthors = null;
+let unsubGuesses = null;
+let deadlineTimer = null;
+
+let liveAnswers = [];
+let liveAuthors = [];
+let liveGuesses = [];
+let transitionInFlight = null;
+
+function clearHostSubscriptions() {
+  if (unsubAnswers) {
+    unsubAnswers();
+    unsubAnswers = null;
+  }
+  if (unsubAuthors) {
+    unsubAuthors();
+    unsubAuthors = null;
+  }
+  if (unsubGuesses) {
+    unsubGuesses();
+    unsubGuesses = null;
+  }
+  if (deadlineTimer !== null) {
+    clearTimeout(deadlineTimer);
+    deadlineTimer = null;
+  }
+  liveAnswers = [];
+  liveAuthors = [];
+  liveGuesses = [];
+  activeKey = '';
+}
+
+function shuffleArray(items) {
+  const arr = [...items];
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+
+function pickUnusedPrompt(prompts, usedIndices = []) {
+  const used = new Set(usedIndices);
+  const available = [];
+  for (let i = 0; i < prompts.length; i++) {
+    if (!used.has(i)) available.push(i);
+  }
+  const pool = available.length > 0 ? available : prompts.map((_, i) => i);
+  const chosenIdx = pool[Math.floor(Math.random() * pool.length)];
+  return { index: chosenIdx, text: prompts[chosenIdx] };
+}
+
+async function withTransitionLock(key, fn) {
+  if (transitionInFlight === key) return false;
+  transitionInFlight = key;
+  try {
+    return await fn();
+  } finally {
+    if (transitionInFlight === key) {
+      transitionInFlight = null;
+    }
+  }
+}
+
+function scheduleDeadlineCheck(room) {
+  if (deadlineTimer !== null) {
+    clearTimeout(deadlineTimer);
+    deadlineTimer = null;
+  }
+  if (!room || !isHost()) return;
+  if (!['answering', 'guessing', 'reveal'].includes(room.phase)) return;
+
+  const endsAtMs = timestampToMillis(room.phaseEndsAt);
+  if (endsAtMs === null) return;
+
+  const delay = Math.max(0, endsAtMs - Date.now() + 250);
+  deadlineTimer = window.setTimeout(() => {
+    deadlineTimer = null;
+    if (!isHost() || !state.room) return;
+    const current = state.room;
+    if (current.phase === 'answering') {
+      advanceFromAnswering().catch(console.error);
+    } else if (current.phase === 'guessing') {
+      advanceFromGuessing().catch(console.error);
+    } else if (current.phase === 'reveal') {
+      advanceRevealStep().catch(console.error);
+    }
+  }, delay);
+}
+
+async function syncLobbyScores() {
+  if (!isHost() || !state.room || state.room.phase !== 'lobby') return;
+  const currentScores = state.room.scores || {};
+  const missing = state.players.filter((p) => typeof currentScores[p.uid] !== 'number');
+  if (missing.length === 0) return;
+
+  const nextScores = { ...currentScores };
+  for (const p of missing) {
+    nextScores[p.uid] = 0;
+  }
+  try {
+    await updateRoomFields(state.roomCode, { scores: nextScores });
+  } catch (err) {
+    console.warn('Could not sync lobby scores:', err);
+  }
+}
+
+function checkAnsweringComplete() {
+  if (!isHost() || !state.room || state.room.phase !== 'answering') return;
+  const totalPlayers = state.players.length;
+  if (totalPlayers === 0) return;
+
+  const authorUids = new Set(liveAuthors.map((a) => a.uid));
+  const answerIds = new Set(liveAnswers.map((a) => a.id));
+  const allAuthorsHaveAnswers =
+    liveAuthors.length > 0 && liveAuthors.every((a) => answerIds.has(a.answerId));
+
+  if (authorUids.size >= totalPlayers && allAuthorsHaveAnswers) {
+    advanceFromAnswering().catch(console.error);
+  }
+}
+
+function checkGuessingComplete() {
+  if (!isHost() || !state.room || state.room.phase !== 'guessing') return;
+  const totalPlayers = state.players.length;
+  if (totalPlayers === 0) return;
+
+  const guesserUids = new Set(liveGuesses.map((g) => g.uid));
+  if (guesserUids.size >= totalPlayers) {
+    advanceFromGuessing().catch(console.error);
+  }
+}
+
+/**
+ * Idempotent reaction to room & player state.
+ * Safe to invoke on every snapshot, after a host refresh, or after a host takeover.
+ */
+export function syncHostController() {
+  const room = state.room;
+  const code = state.roomCode;
+
+  if (!code || !room || !isHost()) {
+    if (activeKey) clearHostSubscriptions();
+    return;
+  }
+
+  if (room.phase === 'lobby') {
+    if (activeKey !== `${code}:lobby`) {
+      clearHostSubscriptions();
+      activeKey = `${code}:lobby`;
+    }
+    syncLobbyScores();
+    return;
+  }
+
+  if (room.phase === 'answering') {
+    const key = `${code}:answering:${room.round}`;
+    if (activeKey !== key) {
+      clearHostSubscriptions();
+      activeKey = key;
+      state.hostCounts = { round: room.round, answers: 0, guesses: 0 };
+
+      unsubAnswers = subscribeRoundAnswers(
+        code,
+        room.round,
+        (answers) => {
+          liveAnswers = answers;
+          state.hostCounts = { ...state.hostCounts, round: room.round, answers: answers.length };
+          notifyState('host-counts');
+          checkAnsweringComplete();
+        },
+        (err) => console.error('Host answers listener error:', err)
+      );
+
+      unsubAuthors = subscribeRoundAuthors(
+        code,
+        room.round,
+        (authors) => {
+          liveAuthors = authors;
+          checkAnsweringComplete();
+        },
+        (err) => console.error('Host authors listener error:', err)
+      );
+    } else {
+      checkAnsweringComplete();
+    }
+    scheduleDeadlineCheck(room);
+    return;
+  }
+
+  if (room.phase === 'guessing') {
+    const key = `${code}:guessing:${room.round}`;
+    if (activeKey !== key) {
+      clearHostSubscriptions();
+      activeKey = key;
+      state.hostCounts = { round: room.round, answers: room.order?.length || 0, guesses: 0 };
+
+      unsubGuesses = subscribeRoundGuesses(
+        code,
+        room.round,
+        (guesses) => {
+          liveGuesses = guesses;
+          state.hostCounts = { ...state.hostCounts, round: room.round, guesses: guesses.length };
+          notifyState('host-counts');
+          checkGuessingComplete();
+        },
+        (err) => console.error('Host guesses listener error:', err)
+      );
+    } else {
+      checkGuessingComplete();
+    }
+    scheduleDeadlineCheck(room);
+    return;
+  }
+
+  if (room.phase === 'reveal') {
+    const key = `${code}:reveal:${room.round}:${room.revealIndex}`;
+    if (activeKey !== key) {
+      clearHostSubscriptions();
+      activeKey = key;
+    }
+    scheduleDeadlineCheck(room);
+    return;
+  }
+
+  if (room.phase === 'final') {
+    if (activeKey) clearHostSubscriptions();
+  }
+}
+
+export function stopHostController() {
+  clearHostSubscriptions();
+}
+
+export async function updateHostSettings({ totalRounds, answerTime, guessTime }) {
+  if (!isHost() || !state.room || state.room.phase !== 'lobby') return;
+  const nextSettings = {
+    answerTime: answerTime ?? state.room.settings?.answerTime ?? DEFAULT_ANSWER_TIME,
+    guessTime: guessTime ?? state.room.settings?.guessTime ?? DEFAULT_GUESS_TIME
+  };
+  await updateRoomFields(state.roomCode, {
+    totalRounds: totalRounds ?? state.room.totalRounds,
+    settings: nextSettings
+  });
+}
+
+export async function startGame() {
+  if (!isHost() || !state.room || state.room.phase !== 'lobby') return false;
+  if (state.players.length < MIN_PLAYERS) return false;
+
+  const code = state.roomCode;
+  return withTransitionLock(`${code}:start`, async () => {
+    const prompts = await loadPrompts();
+    const chosen = pickUnusedPrompt(prompts, []);
+    const scores = {};
+    for (const p of state.players) {
+      scores[p.uid] = 0;
+    }
+
+    return runRoomTransaction(code, (room) => {
+      if (room.host !== state.uid || room.phase !== 'lobby') return null;
+      const answerTime = room.settings?.answerTime || DEFAULT_ANSWER_TIME;
+      return {
+        phase: 'answering',
+        round: 1,
+        prompt: chosen.text,
+        usedPrompts: [chosen.index],
+        order: [],
+        revealIndex: 0,
+        scores,
+        phaseDuration: answerTime,
+        phaseEndsAt: timestampAfterSeconds(answerTime)
+      };
+    });
+  });
+}
+
+export async function advanceFromAnswering() {
+  if (!isHost() || !state.room || state.room.phase !== 'answering') return false;
+  const code = state.roomCode;
+  const round = state.room.round;
+
+  return withTransitionLock(`${code}:answering:${round}`, async () => {
+    // Always fetch directly so a newly taken-over host never misses submitted answers.
+    const answers = await fetchRoundAnswers(code, round);
+    const shuffledIds = shuffleArray(answers.map((a) => a.id));
+
+    return runRoomTransaction(code, (room) => {
+      if (room.host !== state.uid || room.phase !== 'answering' || room.round !== round) {
+        return null;
+      }
+
+      if (shuffledIds.length === 0) {
+        return {
+          phase: 'reveal',
+          order: [],
+          revealIndex: 0,
+          phaseDuration: SCOREBOARD_DURATION,
+          phaseEndsAt: timestampAfterSeconds(SCOREBOARD_DURATION)
+        };
+      }
+
+      const guessTime = room.settings?.guessTime || DEFAULT_GUESS_TIME;
+      return {
+        phase: 'guessing',
+        order: shuffledIds,
+        revealIndex: 0,
+        phaseDuration: guessTime,
+        phaseEndsAt: timestampAfterSeconds(guessTime)
+      };
+    });
+  });
+}
+
+/**
+ * Pure deterministic round-point calculation.
+ * Enforces each player name used at most once per guesser, and ignores self-guesses.
+ */
+export function computeRoundPoints(authors, guesses, validAnswerIds) {
+  const validSet = new Set(validAnswerIds);
+  const authorByAnswer = new Map();
+  for (const a of authors) {
+    if (a.answerId && a.uid) {
+      authorByAnswer.set(a.answerId, a.uid);
+    }
+  }
+
+  const earnedByUid = new Map();
+  for (const gDoc of guesses) {
+    const guesserUid = gDoc.uid;
+    const guessMap = gDoc.guesses && typeof gDoc.guesses === 'object' ? gDoc.guesses : {};
+    const usedTargets = new Set();
+    let points = 0;
+
+    for (const [answerId, guessedUid] of Object.entries(guessMap)) {
+      if (!validSet.has(answerId)) continue;
+      if (typeof guessedUid !== 'string' || !guessedUid) continue;
+      const realAuthor = authorByAnswer.get(answerId);
+      if (!realAuthor) continue;
+      // Never allow scoring on your own answer or assigning yourself.
+      if (realAuthor === guesserUid || guessedUid === guesserUid) continue;
+      // Enforce each guessed name used at most once.
+      if (usedTargets.has(guessedUid)) continue;
+      usedTargets.add(guessedUid);
+
+      if (realAuthor === guessedUid) {
+        points += POINTS_PER_CORRECT_GUESS;
+      }
+    }
+
+    earnedByUid.set(guesserUid, points);
+  }
+
+  return earnedByUid;
+}
+
+export async function advanceFromGuessing() {
+  if (!isHost() || !state.room || state.room.phase !== 'guessing') return false;
+  const code = state.roomCode;
+  const round = state.room.round;
+
+  return withTransitionLock(`${code}:guessing:${round}`, async () => {
+    const [authors, guesses] = await Promise.all([
+      fetchRoundAuthors(code, round),
+      fetchRoundGuesses(code, round)
+    ]);
+
+    return runRoomTransaction(code, (room) => {
+      if (room.host !== state.uid || room.phase !== 'guessing' || room.round !== round) {
+        return null;
+      }
+
+      const earned = computeRoundPoints(authors, guesses, room.order || []);
+      const nextScores = { ...(room.scores || {}) };
+      for (const p of state.players) {
+        if (typeof nextScores[p.uid] !== 'number') nextScores[p.uid] = 0;
+      }
+      for (const [uid, pts] of earned.entries()) {
+        nextScores[uid] = (nextScores[uid] || 0) + pts;
+      }
+
+      const duration = (room.order || []).length > 0 ? REVEAL_CARD_DURATION : SCOREBOARD_DURATION;
+      return {
+        phase: 'reveal',
+        revealIndex: 0,
+        scores: nextScores,
+        phaseDuration: duration,
+        phaseEndsAt: timestampAfterSeconds(duration)
+      };
+    });
+  });
+}
+
+export async function advanceRevealStep() {
+  if (!isHost() || !state.room || state.room.phase !== 'reveal') return false;
+  const code = state.roomCode;
+  const round = state.room.round;
+  const currentIdx = state.room.revealIndex;
+
+  return withTransitionLock(`${code}:reveal:${round}:${currentIdx}`, async () => {
+    const prompts = await loadPrompts();
+
+    return runRoomTransaction(code, (room) => {
+      if (
+        room.host !== state.uid ||
+        room.phase !== 'reveal' ||
+        room.round !== round ||
+        room.revealIndex !== currentIdx
+      ) {
+        return null;
+      }
+
+      const totalCards = (room.order || []).length;
+      const isLastRound = room.round >= room.totalRounds;
+
+      // More answer cards left in this round.
+      if (currentIdx < totalCards - 1) {
+        return {
+          revealIndex: currentIdx + 1,
+          phaseDuration: REVEAL_CARD_DURATION,
+          phaseEndsAt: timestampAfterSeconds(REVEAL_CARD_DURATION)
+        };
+      }
+
+      // Finished last answer card and there are more rounds -> show between-round scoreboard.
+      if (totalCards > 0 && currentIdx === totalCards - 1 && !isLastRound) {
+        return {
+          revealIndex: totalCards,
+          phaseDuration: SCOREBOARD_DURATION,
+          phaseEndsAt: timestampAfterSeconds(SCOREBOARD_DURATION)
+        };
+      }
+
+      // Final round finished -> Final Podium!
+      if (isLastRound) {
+        return {
+          phase: 'final',
+          phaseDuration: 0,
+          phaseEndsAt: null
+        };
+      }
+
+      // Start next round.
+      const usedPrompts = Array.isArray(room.usedPrompts) ? room.usedPrompts : [];
+      const chosen = pickUnusedPrompt(prompts, usedPrompts);
+      const answerTime = room.settings?.answerTime || DEFAULT_ANSWER_TIME;
+      return {
+        phase: 'answering',
+        round: room.round + 1,
+        prompt: chosen.text,
+        usedPrompts: [...usedPrompts, chosen.index],
+        order: [],
+        revealIndex: 0,
+        phaseDuration: answerTime,
+        phaseEndsAt: timestampAfterSeconds(answerTime)
+      };
+    });
+  });
+}
+
+export async function endGameEarly() {
+  if (!isHost() || !state.room) return false;
+  const code = state.roomCode;
+  return withTransitionLock(`${code}:end`, async () => {
+    return runRoomTransaction(code, (room) => {
+      if (room.host !== state.uid || room.phase === 'final') return null;
+      return {
+        phase: 'final',
+        phaseDuration: 0,
+        phaseEndsAt: null
+      };
+    });
+  });
+}
+
+export async function playAgainAsHost(onRoomError) {
+  if (!isHost() || !state.room) return null;
+  const oldCode = state.roomCode;
+  const oldRoom = state.room;
+  const me = getMe() || loadSavedProfile();
+
+  const newCode = await createRoom({
+    hostUid: state.uid,
+    playerName: me.name || 'Host',
+    avatar: Number.isInteger(me.avatar) ? me.avatar : 0,
+    totalRounds: oldRoom.totalRounds,
+    settings: oldRoom.settings
+  });
+
+  await updateRoomFields(oldCode, { nextRoom: newCode });
+  enterRoom(newCode, onRoomError);
+  return newCode;
+}

@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#1e1145">
+  <title>WHO WROTE THAT?! — Party Guessing Game</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Lilita+One&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- Animated party-show background shapes -->
+  <div class="bg-stage" aria-hidden="true">
+    <span class="bg-blob bg-blob--1"></span>
+    <span class="bg-blob bg-blob--2"></span>
+    <span class="bg-blob bg-blob--3"></span>
+    <span class="bg-shape bg-shape--ring"></span>
+    <span class="bg-shape bg-shape--cross">+</span>
+    <span class="bg-shape bg-shape--star">★</span>
+  </div>
+
+  <!-- Confetti overlay for final podium -->
+  <canvas id="confetti-canvas" class="confetti-canvas" aria-hidden="true"></canvas>
+
+  <!-- Offline banner -->
+  <div id="offline-banner" class="banner banner--offline hidden" role="alert" aria-live="assertive">
+    <span class="banner__icon" aria-hidden="true">📡</span>
+    <span>You appear to be offline. Waiting to reconnect…</span>
+  </div>
+
+  <!-- Stuck host takeover banner -->
+  <div id="takeover-banner" class="banner banner--takeover hidden" role="alert" aria-live="polite">
+    <span class="banner__text">Host seems stuck — take over?</span>
+    <button id="takeover-btn" type="button" class="btn btn--sm btn--yellow">Take Over</button>
+  </div>
+
+  <!-- Top chrome bar -->
+  <header class="topbar">
+    <a href="#/" id="brand-link" class="brand" aria-label="WHO WROTE THAT?! Home">
+      <span class="brand__badge">?!</span>
+      <span class="brand__text">WHO WROTE THAT?!</span>
+    </a>
+    <div class="topbar__actions">
+      <span id="room-pill" class="room-pill hidden" aria-label="Current room code"></span>
+      <button id="sound-toggle" type="button" class="icon-btn" aria-label="Mute sound effects" aria-pressed="false" title="Toggle sound effects">
+        <span id="sound-icon" aria-hidden="true">🔊</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Main view mount -->
+  <main id="app" class="app-shell" aria-live="polite">
+    <section class="panel panel--center loading-panel">
+      <div class="spinner" aria-hidden="true"></div>
+      <p class="loading-panel__text">Warming up the stage…</p>
+    </section>
+  </main>
+
+  <!-- Toast notifications -->
+  <div id="toast-region" class="toast-region" aria-live="polite" aria-atomic="true"></div>
+
+  <!-- Confirm modal -->
+  <div id="modal-backdrop" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="panel modal-card">
+      <h2 id="modal-title" class="modal-card__title"></h2>
+      <p id="modal-body" class="modal-card__body"></p>
+      <div class="modal-card__actions">
+        <button id="modal-cancel" type="button" class="btn btn--ghost">Cancel</button>
+        <button id="modal-confirm" type="button" class="btn btn--pink">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

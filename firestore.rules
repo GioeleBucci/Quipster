@@ -1,0 +1,204 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Deny everything by default.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function roomPath(code) {
+      return /databases/$(database)/documents/rooms/$(code);
+    }
+
+    function playerPath(code, uid) {
+      return /databases/$(database)/documents/rooms/$(code)/players/$(uid);
+    }
+
+    function isPlayer(code) {
+      return isSignedIn() && exists(playerPath(code, request.auth.uid));
+    }
+
+    function getRoom(code) {
+      return get(roomPath(code)).data;
+    }
+
+    function isHost(code) {
+      return isSignedIn() && getRoom(code).host == request.auth.uid;
+    }
+
+    function validPhase(phase) {
+      return phase in ['lobby', 'answering', 'guessing', 'reveal', 'final'];
+    }
+
+    function validRoomFields(data) {
+      return data.keys().hasOnly([
+          'host', 'phase', 'round', 'totalRounds', 'prompt',
+          'usedPrompts', 'order', 'revealIndex', 'phaseEndsAt',
+          'phaseDuration', 'scores', 'settings', 'nextRoom'
+        ])
+        && data.keys().hasAll([
+          'host', 'phase', 'round', 'totalRounds', 'prompt',
+          'usedPrompts', 'order', 'revealIndex', 'phaseEndsAt',
+          'phaseDuration', 'scores', 'settings'
+        ])
+        && data.host is string
+        && validPhase(data.phase)
+        && data.round is int && data.round >= 0 && data.round <= 10
+        && data.totalRounds is int && data.totalRounds >= 3 && data.totalRounds <= 10
+        && data.prompt is string && data.prompt.size() <= 300
+        && data.usedPrompts is list && data.usedPrompts.size() <= 20
+        && data.order is list && data.order.size() <= 16
+        && data.revealIndex is int && data.revealIndex >= 0 && data.revealIndex <= 16
+        && (data.phaseEndsAt == null || data.phaseEndsAt is timestamp)
+        && data.phaseDuration is int && data.phaseDuration >= 0 && data.phaseDuration <= 300
+        && data.scores is map && data.scores.size() <= 16
+        && data.settings is map
+        && (!('nextRoom' in data) || data.nextRoom == null || (data.nextRoom is string && data.nextRoom.matches('^[A-Z]{4}$')));
+    }
+
+    function isOwnRoundDoc(docId) {
+      let suffix = '_' + request.auth.uid;
+      return docId.size() > suffix.size()
+        && docId[docId.size() - suffix.size() : docId.size()] == suffix;
+    }
+
+    match /rooms/{code} {
+      // Rooms can be fetched directly by code, never listed/enumerated.
+      allow get: if isSignedIn();
+      allow list: if false;
+      allow delete: if false;
+
+      // Any signed-in user can create a new lobby room as its host.
+      allow create: if isSignedIn()
+        && code.matches('^[A-Z]{4}$')
+        && validRoomFields(request.resource.data)
+        && request.resource.data.host == request.auth.uid
+        && request.resource.data.phase == 'lobby'
+        && request.resource.data.round == 0
+        && request.resource.data.order.size() == 0
+        && request.resource.data.revealIndex == 0;
+
+      // Host can update room state, OR any current player can take over host
+      // if an active phase is 20+ seconds past phaseEndsAt. No handover in lobby/final.
+      allow update: if isSignedIn() && (
+        (
+          resource.data.host == request.auth.uid
+          && validRoomFields(request.resource.data)
+        )
+        || (
+          isPlayer(code)
+          && resource.data.phase in ['answering', 'guessing', 'reveal']
+          && resource.data.phaseEndsAt is timestamp
+          && request.time >= resource.data.phaseEndsAt + duration.value(20, 's')
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['host'])
+          && request.resource.data.host == request.auth.uid
+        )
+      );
+
+      // Players subcollection: join in lobby as own uid; avatar can be changed in lobby only.
+      match /players/{uid} {
+        allow read: if isPlayer(code);
+        allow delete: if false;
+
+        allow update: if isSignedIn()
+          && uid == request.auth.uid
+          && getRoom(code).phase == 'lobby'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['avatar'])
+          && request.resource.data.avatar is int
+          && request.resource.data.avatar >= 0
+          && request.resource.data.avatar < 12;
+
+        allow create: if isSignedIn()
+          && uid == request.auth.uid
+          && request.resource.data.keys().hasOnly(['name', 'avatar'])
+          && request.resource.data.keys().hasAll(['name', 'avatar'])
+          && request.resource.data.name is string
+          && request.resource.data.name.size() >= 1
+          && request.resource.data.name.size() <= 16
+          && request.resource.data.avatar is int
+          && request.resource.data.avatar >= 0
+          && request.resource.data.avatar < 12
+          && (
+            (exists(roomPath(code)) && get(roomPath(code)).data.phase == 'lobby')
+            || (
+              !exists(roomPath(code))
+              && existsAfter(roomPath(code))
+              && getAfter(roomPath(code)).data.phase == 'lobby'
+              && getAfter(roomPath(code)).data.host == request.auth.uid
+            )
+          );
+      }
+
+      // Answers subcollection: anonymous text, create-only in answering,
+      // paired atomically in one writeBatch with authors/{round}_{uid}.
+      match /answers/{answerId} {
+        allow read: if isPlayer(code)
+          && (isHost(code) || getRoom(code).phase in ['guessing', 'reveal', 'final']);
+        allow update, delete: if false;
+
+        allow create: if isPlayer(code)
+          && getRoom(code).phase == 'answering'
+          && request.resource.data.keys().hasOnly(['round', 'text'])
+          && request.resource.data.keys().hasAll(['round', 'text'])
+          && request.resource.data.round == getRoom(code).round
+          && request.resource.data.text is string
+          && request.resource.data.text.size() >= 1
+          && request.resource.data.text.size() <= 140
+          && !exists(/databases/$(database)/documents/rooms/$(code)/authors/$(string(getRoom(code).round) + '_' + request.auth.uid))
+          && existsAfter(/databases/$(database)/documents/rooms/$(code)/authors/$(string(getRoom(code).round) + '_' + request.auth.uid))
+          && getAfter(/databases/$(database)/documents/rooms/$(code)/authors/$(string(getRoom(code).round) + '_' + request.auth.uid)).data.answerId == answerId;
+      }
+
+      // Authors subcollection: maps {round}_{uid} -> { answerId }.
+      // Readable only by the host, the owner, or during reveal/final.
+      match /authors/{authorDocId} {
+        allow read: if isPlayer(code)
+          && (
+            isHost(code)
+            || isOwnRoundDoc(authorDocId)
+            || getRoom(code).phase in ['reveal', 'final']
+          );
+        allow update, delete: if false;
+
+        allow create: if isPlayer(code)
+          && getRoom(code).phase == 'answering'
+          && authorDocId == string(getRoom(code).round) + '_' + request.auth.uid
+          && request.resource.data.keys().hasOnly(['answerId'])
+          && request.resource.data.keys().hasAll(['answerId'])
+          && request.resource.data.answerId is string
+          && request.resource.data.answerId.size() >= 1
+          && request.resource.data.answerId.size() <= 64
+          && !exists(/databases/$(database)/documents/rooms/$(code)/answers/$(request.resource.data.answerId))
+          && existsAfter(/databases/$(database)/documents/rooms/$(code)/answers/$(request.resource.data.answerId))
+          && getAfter(/databases/$(database)/documents/rooms/$(code)/answers/$(request.resource.data.answerId)).data.round == getRoom(code).round;
+      }
+
+      // Guesses subcollection: maps {round}_{uid} -> { round, guesses: { answerId: guessedUid } }.
+      // Readable by the host, the owner (for reconnect), or during reveal/final.
+      match /guesses/{guessDocId} {
+        allow read: if isPlayer(code)
+          && (
+            isHost(code)
+            || isOwnRoundDoc(guessDocId)
+            || getRoom(code).phase in ['reveal', 'final']
+          );
+        allow update, delete: if false;
+
+        allow create: if isPlayer(code)
+          && getRoom(code).phase == 'guessing'
+          && guessDocId == string(getRoom(code).round) + '_' + request.auth.uid
+          && request.resource.data.keys().hasOnly(['round', 'guesses'])
+          && request.resource.data.keys().hasAll(['round', 'guesses'])
+          && request.resource.data.round == getRoom(code).round
+          && request.resource.data.guesses is map
+          && request.resource.data.guesses.size() <= 16;
+      }
+    }
+  }
+}

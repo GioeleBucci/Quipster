@@ -1,0 +1,38 @@
+# NOTE: firebase-config.js is intentionally NOT ignored.
+# Firebase web configs are public identifiers by design, and GitHub Pages needs
+# firebase-config.js in the repo to serve the static app. Security is enforced
+# by firestore.rules and Firebase App Check.
+
+# OS files
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Editors & IDEs
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Firebase CLI / Emulator local state & logs
+.firebase/
+firebase-debug.log
+firebase-debug.*.log
+firestore-debug.log
+ui-debug.log
+pubsub-debug.log
+emulator-data/
+
+# Local environment files & private keys (never commit Admin/service-account keys)
+.env
+.env.*
+*serviceAccount*.json
+*-firebase-adminsdk-*.json
+
+# Local tooling / temp artifacts
+node_modules/
+__pycache__/
+.venv/
+_site/
+*.log
