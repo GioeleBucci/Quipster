@@ -39,6 +39,7 @@ let liveAnswers = [];
 let liveAuthors = [];
 let liveGuesses = [];
 let transitionInFlight = null;
+let lastSyncedSubmittedKey = '';
 
 function clearHostSubscriptions() {
   if (unsubAnswers) {
@@ -61,6 +62,7 @@ function clearHostSubscriptions() {
   liveAuthors = [];
   liveGuesses = [];
   activeKey = '';
+  lastSyncedSubmittedKey = '';
 }
 
 function shuffleArray(items) {
@@ -138,6 +140,26 @@ async function syncLobbyScores() {
   }
 }
 
+function syncSubmittedCount(phase, round, count) {
+  const room = state.room;
+  const code = state.roomCode;
+  if (!isHost() || !code || !room || room.phase !== phase || room.round !== round) return;
+  const safeCount = Math.max(0, Math.min(16, count));
+  // Skip writing once everyone is in — the phase transition will advance immediately.
+  if (state.players.length > 0 && safeCount >= state.players.length) return;
+
+  const key = `${code}:${phase}:${round}:${safeCount}`;
+  if (lastSyncedSubmittedKey === key || room.submittedCount === safeCount) {
+    lastSyncedSubmittedKey = key;
+    return;
+  }
+  lastSyncedSubmittedKey = key;
+  updateRoomFields(code, { submittedCount: safeCount }).catch((err) => {
+    if (lastSyncedSubmittedKey === key) lastSyncedSubmittedKey = '';
+    console.warn('Could not sync submittedCount:', err);
+  });
+}
+
 function checkAnsweringComplete() {
   if (!isHost() || !state.room || state.room.phase !== 'answering') return;
   const totalPlayers = state.players.length;
@@ -200,6 +222,7 @@ export function syncHostController() {
           liveAnswers = answers;
           state.hostCounts = { ...state.hostCounts, round: room.round, answers: answers.length };
           notifyState('host-counts');
+          syncSubmittedCount('answering', room.round, answers.length);
           checkAnsweringComplete();
         },
         (err) => console.error('Host answers listener error:', err)
@@ -235,6 +258,7 @@ export function syncHostController() {
           liveGuesses = guesses;
           state.hostCounts = { ...state.hostCounts, round: room.round, guesses: guesses.length };
           notifyState('host-counts');
+          syncSubmittedCount('guessing', room.round, guesses.length);
           checkGuessingComplete();
         },
         (err) => console.error('Host guesses listener error:', err)
@@ -300,6 +324,7 @@ export async function startGame() {
         usedPrompts: [chosen.index],
         order: [],
         revealIndex: 0,
+        submittedCount: 0,
         scores,
         phaseDuration: answerTime,
         phaseEndsAt: timestampAfterSeconds(answerTime)
@@ -328,6 +353,7 @@ export async function advanceFromAnswering() {
           phase: 'reveal',
           order: [],
           revealIndex: 0,
+          submittedCount: 0,
           phaseDuration: SCOREBOARD_DURATION,
           phaseEndsAt: timestampAfterSeconds(SCOREBOARD_DURATION)
         };
@@ -338,6 +364,7 @@ export async function advanceFromAnswering() {
         phase: 'guessing',
         order: shuffledIds,
         revealIndex: 0,
+        submittedCount: 0,
         phaseDuration: guessTime,
         phaseEndsAt: timestampAfterSeconds(guessTime)
       };
@@ -416,6 +443,7 @@ export async function advanceFromGuessing() {
       return {
         phase: 'reveal',
         revealIndex: 0,
+        submittedCount: 0,
         scores: nextScores,
         phaseDuration: duration,
         phaseEndsAt: timestampAfterSeconds(duration)
@@ -484,6 +512,7 @@ export async function advanceRevealStep() {
         usedPrompts: [...usedPrompts, chosen.index],
         order: [],
         revealIndex: 0,
+        submittedCount: 0,
         phaseDuration: answerTime,
         phaseEndsAt: timestampAfterSeconds(answerTime)
       };

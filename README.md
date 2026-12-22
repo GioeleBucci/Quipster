@@ -125,13 +125,13 @@ To keep usage low, non-host players never attach live listeners to `answers`, `a
 | Phase | Document Reads | Document Writes |
 | :--- | :---: | :---: |
 | Lobby (create + 8 joins + settings + start) | ~145 | ~17 |
-| Answering × 5 rounds (host live listeners + 8 batches) | ~120 | ~85 |
-| Guessing × 5 rounds (8× `getDocs` answers + own author + host guesses listener + score tx) | ~485 | ~45 |
+| Answering × 5 rounds (host live listeners + 8 batches + live `submittedCount`) | ~400 | ~120 |
+| Guessing × 5 rounds (8× `getDocs` answers + own author + host guesses listener + `submittedCount` + score tx) | ~765 | ~80 |
 | Reveal × 5 rounds (8× `getDocs` authors & guesses + card steps + scoreboard) | ~1,000 | ~44 |
 | Security rule `get()`/`exists()` evaluation overhead | ~550 | — |
-| **Total per 8-player, 5-round game** | **~2,300 reads (~4.6% of daily quota)** | **~191 writes (~1.0% of daily quota)** |
+| **Total per 8-player, 5-round game** | **~2,860 reads (~5.7% of daily quota)** | **~261 writes (~1.3% of daily quota)** |
 
-That leaves room for **~20 full 8-player games per day** completely free on the Spark plan.
+That leaves room for **~17 full 8-player games per day** completely free on the Spark plan.
 
 ---
 

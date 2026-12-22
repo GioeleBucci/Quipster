@@ -143,15 +143,24 @@ export function mountAnsweringView(container) {
   container.appendChild(root);
 
   function renderWaitingMessage() {
-    if (isHost() && state.hostCounts.round === round) {
-      const remaining = Math.max(0, state.players.length - state.hostCounts.answers);
-      waitingText.textContent =
-        remaining === 0
-          ? 'Everyone is in! Moving to guessing…'
-          : `Waiting for ${remaining} more player${remaining === 1 ? '' : 's'}…`;
-    } else {
-      waitingText.textContent = `Waiting for the other ${Math.max(1, state.players.length - 1)} players…`;
+    const total = state.players.length;
+    const roomSubmitted =
+      typeof state.room?.submittedCount === 'number' ? state.room.submittedCount : null;
+    const hostSubmitted =
+      isHost() && state.hostCounts.round === round ? state.hostCounts.answers : null;
+
+    let submitted = hostSubmitted !== null ? hostSubmitted : roomSubmitted;
+    if (submitted === null) {
+      submitted = state.roundData.myAnswerSubmitted ? 1 : 0;
+    } else if (state.roundData.myAnswerSubmitted) {
+      submitted = Math.max(submitted, 1);
     }
+
+    const remaining = Math.max(0, total - submitted);
+    waitingText.textContent =
+      remaining === 0
+        ? 'Everyone is in! Moving to guessing…'
+        : `Waiting for ${remaining} more player${remaining === 1 ? '' : 's'}…`;
   }
 
   function renderHostControls() {

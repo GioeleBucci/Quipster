@@ -40,7 +40,8 @@ service cloud.firestore {
       return data.keys().hasOnly([
           'host', 'phase', 'round', 'totalRounds', 'prompt',
           'usedPrompts', 'order', 'revealIndex', 'phaseEndsAt',
-          'phaseDuration', 'scores', 'settings', 'nextRoom'
+          'phaseDuration', 'scores', 'settings', 'nextRoom',
+          'submittedCount'
         ])
         && data.keys().hasAll([
           'host', 'phase', 'round', 'totalRounds', 'prompt',
@@ -59,7 +60,8 @@ service cloud.firestore {
         && data.phaseDuration is int && data.phaseDuration >= 0 && data.phaseDuration <= 300
         && data.scores is map && data.scores.size() <= 16
         && data.settings is map
-        && (!('nextRoom' in data) || data.nextRoom == null || (data.nextRoom is string && data.nextRoom.matches('^[A-Z]{4}$')));
+        && (!('nextRoom' in data) || data.nextRoom == null || (data.nextRoom is string && data.nextRoom.matches('^[A-Z]{4}$')))
+        && (!('submittedCount' in data) || (data.submittedCount is int && data.submittedCount >= 0 && data.submittedCount <= 16));
     }
 
     function isOwnRoundDoc(docId) {

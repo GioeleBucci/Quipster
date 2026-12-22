@@ -182,7 +182,7 @@ body {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 10px;
   max-width: 780px;
   margin: 0 auto;
   padding: 12px 16px 4px;
@@ -191,7 +191,8 @@ body {
 .brand {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
+  min-width: 0;
   color: var(--text);
   text-decoration: none;
   min-height: 48px;
@@ -200,6 +201,7 @@ body {
 .brand__badge {
   display: inline-grid;
   place-items: center;
+  flex-shrink: 0;
   width: 38px;
   height: 38px;
   background: var(--yellow);
@@ -215,6 +217,7 @@ body {
 .brand__text {
   font-family: var(--font-display);
   font-size: 1.15rem;
+  line-height: 1.05;
   letter-spacing: 0.03em;
   text-shadow: 2px 2px 0 var(--ink);
 }
@@ -222,20 +225,27 @@ body {
 .topbar__actions {
   display: flex;
   align-items: center;
+  flex-shrink: 0;
   gap: 8px;
 }
 
 .room-pill {
   display: inline-flex;
   align-items: center;
-  padding: 6px 12px;
+  justify-content: center;
+  text-align: center;
+  white-space: nowrap;
+  flex-shrink: 0;
+  padding: 7px 12px;
   border-radius: var(--radius-pill);
   background: var(--surface-raised);
-  border: 2px solid var(--cyan);
+  border: 2.5px solid var(--cyan);
+  box-shadow: 0 2px 0 var(--ink);
   color: var(--cyan);
   font-family: var(--font-display);
-  font-size: 0.95rem;
-  letter-spacing: 0.08em;
+  font-size: 0.92rem;
+  line-height: 1.1;
+  letter-spacing: 0.06em;
 }
 
 .icon-btn {
@@ -407,7 +417,15 @@ body {
 .btn--pink { background: var(--pink); color: #ffffff; text-shadow: 1px 1px 0 var(--ink); }
 .btn--cyan { background: var(--cyan); color: var(--ink); }
 .btn--lime { background: var(--lime); color: var(--ink); }
+.btn--danger { background: var(--danger); color: #ffffff; text-shadow: 1px 1px 0 var(--ink); }
 .btn--ghost { background: var(--surface-raised); color: var(--text); }
+
+.btn--leave {
+  min-height: 48px;
+  padding: 8px 16px;
+  font-size: 0.85rem;
+  box-shadow: var(--shadow-sm);
+}
 
 .tab-bar {
   display: grid;
@@ -737,6 +755,12 @@ body {
   font-size: 1.15rem;
   font-weight: 700;
   color: var(--yellow);
+}
+
+.lobby-footer {
+  display: flex;
+  justify-content: center;
+  padding-top: 4px;
 }
 
 /* =========================================
@@ -1608,15 +1632,32 @@ body {
    Responsive: Small Phones & Wide/TV Screens
    ========================================= */
 
+@media (max-width: 480px) {
+  .topbar {
+    padding: 10px 12px 4px;
+    gap: 8px;
+  }
+  .brand__badge {
+    width: 34px;
+    height: 34px;
+    font-size: 1.05rem;
+  }
+  .brand__text {
+    font-size: 0.92rem;
+  }
+  .room-pill {
+    padding: 6px 10px;
+    font-size: 0.84rem;
+    letter-spacing: 0.05em;
+  }
+}
+
 @media (max-width: 420px) {
   .avatar-grid {
     grid-template-columns: repeat(4, 1fr);
   }
   .settings-grid {
     grid-template-columns: 1fr;
-  }
-  .brand__text {
-    font-size: 1rem;
   }
 }
 

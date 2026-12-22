@@ -158,16 +158,24 @@ export function mountGuessingView(container) {
     }
 
     if (state.roundData.myGuessSubmitted) {
-      const remaining =
-        isHost() && state.hostCounts.round === round
-          ? Math.max(0, state.players.length - state.hostCounts.guesses)
-          : null;
+      const total = state.players.length;
+      const roomSubmitted =
+        typeof state.room?.submittedCount === 'number' ? state.room.submittedCount : null;
+      const hostSubmitted =
+        isHost() && state.hostCounts.round === round ? state.hostCounts.guesses : null;
+
+      let submitted = hostSubmitted !== null ? hostSubmitted : roomSubmitted;
+      if (submitted === null) {
+        submitted = 1;
+      } else {
+        submitted = Math.max(submitted, 1);
+      }
+
+      const remaining = Math.max(0, total - submitted);
       const waitMsg =
         remaining === 0
           ? 'Everyone locked in! Starting the big reveal…'
-          : remaining !== null
-            ? `Waiting for ${remaining} more player${remaining === 1 ? '' : 's'}…`
-            : 'Waiting for everyone else to lock in their guesses…';
+          : `Waiting for ${remaining} more player${remaining === 1 ? '' : 's'}…`;
 
       bodyMount.appendChild(
         el(
@@ -454,7 +462,11 @@ export function mountGuessingView(container) {
 
   return {
     update(reason) {
-      if (reason === 'host-counts' && !state.roundData.myGuessSubmitted) {
+      if (
+        (reason === 'host-counts' || reason === 'room') &&
+        !state.roundData.myGuessSubmitted &&
+        state.roundData.answersLoaded
+      ) {
         renderHostControls();
         return;
       }

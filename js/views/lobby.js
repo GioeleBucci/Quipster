@@ -98,7 +98,7 @@ export function mountLobbyView(container) {
     'button',
     {
       type: 'button',
-      className: 'btn btn--ghost btn--sm',
+      className: 'btn btn--danger btn--leave',
       onClick: () => {
         playPop();
         leaveRoomLocal();
@@ -107,27 +107,18 @@ export function mountLobbyView(container) {
     'Leave Room'
   );
 
+  const codeShowcase = el(
+    'div',
+    { className: 'panel panel--center code-showcase hidden' },
+    el('div', { className: 'eyebrow' }, 'ROOM CODE'),
+    tilesRow,
+    el('div', { className: 'code-showcase__actions' }, copyBtn)
+  );
+
   const root = el(
     'section',
     { className: 'view-enter stack stack--md' },
-    el(
-      'div',
-      { className: 'panel panel--center code-showcase' },
-      el('div', { className: 'eyebrow' }, 'ROOM CODE'),
-      tilesRow,
-      el('div', { className: 'code-showcase__actions' }, copyBtn, leaveBtn)
-    ),
-    el(
-      'div',
-      { className: 'panel stack stack--sm' },
-      el(
-        'div',
-        { className: 'panel-header' },
-        el('h2', { className: 'section-title' }, 'Pick Your Avatar'),
-        el('span', { className: 'muted-note' }, 'One per player')
-      ),
-      avatarGrid
-    ),
+    codeShowcase,
     el(
       'div',
       { className: 'panel stack stack--sm' },
@@ -139,7 +130,14 @@ export function mountLobbyView(container) {
       ),
       rosterList
     ),
-    settingsMount
+    el(
+      'div',
+      { className: 'panel stack stack--sm' },
+      el('h2', { className: 'section-title' }, 'Pick Your Avatar'),
+      avatarGrid
+    ),
+    settingsMount,
+    el('div', { className: 'lobby-footer' }, leaveBtn)
   );
 
   container.appendChild(root);
@@ -345,6 +343,9 @@ export function mountLobbyView(container) {
     const room = state.room;
     if (!room) return;
 
+    const hostFlag = isHost();
+    codeShowcase.classList.toggle('hidden', !hostFlag);
+
     resolveAvatarCollision(room);
 
     const count = state.players.length;
@@ -371,7 +372,7 @@ export function mountLobbyView(container) {
       rosterList.appendChild(li);
     }
 
-    renderSettings(room, isHost());
+    renderSettings(room, hostFlag);
   }
 
   render();
