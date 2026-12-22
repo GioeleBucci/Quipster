@@ -45,6 +45,8 @@ html {
 body {
   margin: 0;
   min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
   font-family: var(--font-body);
   font-weight: 500;
   color: var(--text);
@@ -179,6 +181,7 @@ body {
 .topbar {
   position: relative;
   z-index: 10;
+  width: 100%;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -280,9 +283,20 @@ body {
 .app-shell {
   position: relative;
   z-index: 5;
+  width: 100%;
+  min-width: 0;
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
   max-width: 680px;
   margin: 0 auto;
-  padding: 12px 16px 40px;
+  padding: 12px 16px 24px;
+}
+
+.app-shell > .view-enter {
+  flex: 1 0 auto;
+  width: 100%;
+  min-width: 0;
 }
 
 .stack {
@@ -1003,6 +1017,15 @@ body {
 /* =========================================
    Host Controls Bar
    ========================================= */
+
+.host-controls {
+  margin-top: auto;
+  padding-top: 8px;
+}
+
+.host-controls:empty {
+  display: none;
+}
 
 .host-bar {
   display: flex;
@@ -1829,7 +1852,7 @@ body {
   }
   .app-shell {
     max-width: 780px;
-    padding: 20px 24px 56px;
+    padding: 20px 24px 28px;
   }
   .panel {
     padding: 26px 28px;
@@ -1872,6 +1895,14 @@ body.award-theme--speed_demon .brand__text {
 .awards-view {
   min-height: 0;
   gap: 12px;
+}
+
+.award-stage-mount--transition {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 12px 0 28px;
 }
 
 .award-preview-actions {
@@ -2869,6 +2900,308 @@ body.award-theme--speed_demon .brand__text {
   white-space: nowrap;
 }
 
+/* -----------------------------------------
+   7. 🏆 HONORABLE MENTIONS INTRO — Game-Show Party Bumper
+   ----------------------------------------- */
+.award-backdrop--honorable_mentions_intro {
+  background: radial-gradient(circle at 50% 42%, #ff4da6 0%, #7d22e6 52%, #1d0947 100%);
+}
+
+.abg-intro-rays {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 230vmax;
+  height: 230vmax;
+  margin-left: -115vmax;
+  margin-top: -115vmax;
+  background: repeating-conic-gradient(
+    from 0deg,
+    rgba(255, 230, 64, 0.2) 0deg 9deg,
+    transparent 9deg 20deg
+  );
+  animation: spinFloat 26s linear infinite;
+}
+
+.abg-intro-vignette {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 50% 48%, transparent 32%, rgba(18, 8, 41, 0.56) 100%);
+}
+
+.abg-confetti {
+  position: absolute;
+  bottom: -44px;
+  font-family: var(--font-display);
+  text-shadow: 2px 2px 0 var(--ink);
+  opacity: 0;
+  animation: confettiFloatUp 6.2s linear infinite;
+}
+.abg-confetti--1 { left: 7%; font-size: 2rem; color: var(--yellow); animation-delay: 0s; }
+.abg-confetti--2 { left: 19%; font-size: 1.5rem; color: var(--cyan); animation-delay: -1.2s; }
+.abg-confetti--3 { left: 32%; font-size: 1.4rem; color: var(--lime); animation-delay: -2.8s; }
+.abg-confetti--4 { left: 48%; font-size: 2.1rem; color: #ffffff; animation-delay: -4.1s; }
+.abg-confetti--5 { left: 63%; font-size: 1.7rem; color: var(--yellow); animation-delay: -0.7s; }
+.abg-confetti--6 { left: 76%; font-size: 1.9rem; color: var(--cyan); animation-delay: -2.1s; }
+.abg-confetti--7 { left: 86%; font-size: 1.5rem; color: var(--lime); animation-delay: -3.5s; }
+.abg-confetti--8 { left: 93%; font-size: 1.8rem; color: var(--yellow); animation-delay: -5.0s; }
+
+.award-slide--transition {
+  gap: 14px;
+  padding: 6px 0 12px;
+}
+
+.hm-intro-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 22px;
+  background: var(--yellow);
+  color: var(--ink);
+  border: 4px solid var(--ink);
+  border-radius: var(--radius-pill);
+  box-shadow: 0 7px 0 var(--ink);
+  font-family: var(--font-display);
+  font-size: clamp(1.25rem, 4.8vw, 1.75rem);
+  letter-spacing: 0.08em;
+  transform: rotate(-3deg);
+  animation: badgeSlamIn 0.55s var(--spring) both;
+}
+
+.hm-intro-badge__spark {
+  color: var(--pink);
+  font-size: 1.15em;
+  line-height: 1;
+}
+
+.hm-intro-emblem {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 210px;
+  height: 196px;
+  margin: 4px 0;
+}
+
+.hm-intro-burst {
+  position: absolute;
+  width: 192px;
+  height: 192px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 230, 64, 0.55) 0%, rgba(255, 61, 154, 0.25) 52%, transparent 72%);
+  animation: haloPulse 2.2s ease-in-out infinite alternate;
+}
+
+.hm-intro-trophy {
+  position: relative;
+  z-index: 2;
+  width: 184px;
+  height: 174px;
+  overflow: visible;
+  animation: trophyPopIn 0.65s var(--spring) 0.2s both, trophyPartyBob 2.4s ease-in-out 0.9s infinite;
+}
+
+.hm-orbit {
+  position: absolute;
+  z-index: 3;
+  font-size: 1.75rem;
+  color: var(--yellow);
+  text-shadow: 2px 2px 0 var(--ink);
+  pointer-events: none;
+}
+.hm-orbit--1 { top: 8px; left: 4px; color: var(--cyan); animation: orbitPop 2.1s ease-in-out 0.45s infinite; }
+.hm-orbit--2 { top: 2px; right: 6px; color: var(--yellow); animation: orbitPop 2.1s ease-in-out 0.95s infinite; }
+.hm-orbit--3 { bottom: 20px; right: -2px; color: var(--lime); animation: orbitPop 2.1s ease-in-out 1.45s infinite; }
+
+.hm-intro-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(2.45rem, 9.6vw, 4rem);
+  line-height: 0.98;
+  letter-spacing: 0.02em;
+  color: #ffffff;
+  -webkit-text-stroke: 2.5px var(--ink);
+  text-shadow: 0 7px 0 var(--ink);
+  animation: titleBurstIn 0.6s var(--spring) 0.42s both;
+}
+
+.hm-intro-tagline {
+  margin: 2px 0 0;
+  padding: 7px 18px;
+  border-radius: var(--radius-pill);
+  background: rgba(18, 8, 41, 0.76);
+  border: 2.5px solid rgba(255, 255, 255, 0.28);
+  box-shadow: 0 4px 0 var(--ink);
+  color: #fff6c2;
+  font-size: clamp(0.96rem, 3.6vw, 1.15rem);
+  font-weight: 700;
+  animation: fadeSlideUp 0.45s var(--spring) 0.64s both;
+}
+
+/* -----------------------------------------
+   8. 👑 FINAL LEADERBOARD INTRO — Golden Gala Finale
+   ----------------------------------------- */
+.award-backdrop--final_leaderboard_intro {
+  background: radial-gradient(circle at 50% 34%, #3c1b7e 0%, #150733 56%, #060212 100%);
+}
+
+.abg-finale-glow {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(circle at 50% 42%, rgba(255, 214, 51, 0.26) 0%, transparent 52%),
+    radial-gradient(ellipse at 50% 100%, rgba(255, 173, 10, 0.34) 0%, transparent 58%);
+}
+
+.abg-finale-rays {
+  position: absolute;
+  top: 46%;
+  left: 50%;
+  width: 220vmax;
+  height: 220vmax;
+  margin-left: -110vmax;
+  margin-top: -110vmax;
+  background: repeating-conic-gradient(
+    from 0deg,
+    rgba(255, 214, 51, 0.14) 0deg 6deg,
+    transparent 6deg 22deg
+  );
+  animation: spinFloat 34s linear infinite;
+}
+
+.abg-gala-beam {
+  position: absolute;
+  bottom: -10%;
+  width: 56vw;
+  max-width: 440px;
+  height: 130vh;
+  background: linear-gradient(
+    to top,
+    rgba(255, 224, 102, 0.32) 0%,
+    rgba(255, 214, 51, 0.1) 55%,
+    transparent 100%
+  );
+  clip-path: polygon(43% 100%, 57% 100%, 100% 0%, 0% 0%);
+  transform-origin: 50% 100%;
+}
+
+.abg-gala-beam--left {
+  left: -10%;
+  animation: searchlightLeft 5.4s ease-in-out infinite alternate;
+}
+
+.abg-gala-beam--right {
+  right: -10%;
+  animation: searchlightRight 6s ease-in-out infinite alternate;
+}
+
+.abg-gala-dust {
+  position: absolute;
+  bottom: -36px;
+  color: #ffe67a;
+  text-shadow: 0 0 12px rgba(255, 214, 51, 0.85);
+  opacity: 0;
+  animation: confettiFloatUp 7.4s linear infinite;
+}
+.abg-gala-dust--1 { left: 10%; font-size: 1.5rem; animation-delay: 0s; }
+.abg-gala-dust--2 { left: 22%; font-size: 1.1rem; animation-delay: -1.8s; }
+.abg-gala-dust--3 { left: 36%; font-size: 1.4rem; animation-delay: -3.4s; }
+.abg-gala-dust--4 { left: 50%; font-size: 1.7rem; animation-delay: -5.2s; }
+.abg-gala-dust--5 { left: 64%; font-size: 1.2rem; animation-delay: -1.1s; }
+.abg-gala-dust--6 { left: 77%; font-size: 1.5rem; animation-delay: -2.7s; }
+.abg-gala-dust--7 { left: 88%; font-size: 1.3rem; animation-delay: -4.4s; }
+.abg-gala-dust--8 { left: 94%; font-size: 1.1rem; animation-delay: -6.1s; }
+
+.finale-intro-eyebrow {
+  padding: 6px 18px;
+  border-radius: var(--radius-pill);
+  background: rgba(18, 8, 41, 0.86);
+  border: 2.5px solid #ffd01a;
+  box-shadow: 0 4px 0 var(--ink), 0 0 22px rgba(255, 208, 26, 0.35);
+  color: #ffe66d;
+  font-family: var(--font-display);
+  font-size: clamp(0.88rem, 3.3vw, 1.05rem);
+  letter-spacing: 0.14em;
+  animation: fadeSlideUp 0.45s var(--spring) both;
+}
+
+.finale-intro-emblem {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 230px;
+  height: 196px;
+  margin: 4px 0;
+}
+
+.finale-ring {
+  position: absolute;
+  width: 146px;
+  height: 146px;
+  border-radius: 50%;
+  border: 3px solid rgba(255, 214, 51, 0.72);
+  box-shadow: 0 0 22px rgba(255, 214, 51, 0.38);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.finale-ring--1 { animation: psychicPulseOut 2.6s ease-out 0.3s infinite; }
+.finale-ring--2 { animation: psychicPulseOut 2.6s ease-out 1.6s infinite; }
+
+.finale-intro-crown {
+  position: relative;
+  z-index: 2;
+  width: 214px;
+  height: 184px;
+  overflow: visible;
+  filter: drop-shadow(0 0 22px rgba(255, 214, 51, 0.42));
+  animation: trophyPopIn 0.7s var(--spring) 0.18s both;
+}
+
+.finale-crown-bob {
+  animation: crownLevitate 2.6s ease-in-out 0.8s infinite;
+  transform-origin: center;
+}
+
+.finale-glint {
+  position: absolute;
+  z-index: 3;
+  font-size: 1.65rem;
+  color: #fff6b3;
+  text-shadow: 0 0 12px rgba(255, 214, 51, 0.95), 2px 2px 0 var(--ink);
+  pointer-events: none;
+}
+.finale-glint--1 { top: 6px; left: 14px; animation: starTwinkle 1.8s ease-in-out infinite alternate; }
+.finale-glint--2 { top: 2px; right: 12px; color: var(--yellow); animation: starTwinkle 1.8s ease-in-out 0.6s infinite alternate; }
+.finale-glint--3 { bottom: 32px; right: 2px; animation: starTwinkle 1.8s ease-in-out 1.2s infinite alternate; }
+
+.finale-intro-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(2.45rem, 9.5vw, 4rem);
+  line-height: 0.98;
+  letter-spacing: 0.025em;
+  color: var(--yellow);
+  -webkit-text-stroke: 2.5px var(--ink);
+  text-shadow: 0 7px 0 var(--ink), 0 0 32px rgba(255, 214, 51, 0.45);
+  animation: titleBurstIn 0.65s var(--spring) 0.42s both;
+}
+
+.finale-intro-subtitle {
+  margin: 4px 0 0;
+  padding: 8px 22px;
+  border-radius: var(--radius-pill);
+  background: linear-gradient(90deg, rgba(255, 61, 154, 0.92), rgba(255, 122, 47, 0.92));
+  border: 3px solid var(--ink);
+  box-shadow: 0 5px 0 var(--ink);
+  color: #ffffff;
+  font-family: var(--font-display);
+  font-size: clamp(1rem, 3.8vw, 1.25rem);
+  letter-spacing: 0.1em;
+  text-shadow: 2px 2px 0 var(--ink);
+  animation: fadeSlideUp 0.5s var(--spring) 0.68s both, drumrollPulse 0.75s ease-in-out 1.2s infinite alternate;
+}
+
 /* Award Keyframes */
 @keyframes awardBgFadeIn {
   from { opacity: 0; }
@@ -3071,6 +3404,46 @@ body.award-theme--speed_demon .brand__text {
   50% { transform: translateY(-7px) rotate(2deg); }
 }
 
+@keyframes confettiFloatUp {
+  0% { transform: translateY(0) rotate(0deg) scale(0.75); opacity: 0; }
+  12% { opacity: 0.92; }
+  85% { opacity: 0.82; }
+  100% { transform: translateY(-115vh) rotate(220deg) scale(1.1); opacity: 0; }
+}
+
+@keyframes badgeSlamIn {
+  0% { opacity: 0; transform: translateY(-44px) scale(1.45) rotate(-10deg); }
+  65% { opacity: 1; transform: translateY(4px) scale(0.95) rotate(2deg); }
+  100% { opacity: 1; transform: translateY(0) scale(1) rotate(-3deg); }
+}
+
+@keyframes trophyPopIn {
+  0% { opacity: 0; transform: scale(0.35) translateY(34px) rotate(-10deg); }
+  70% { opacity: 1; transform: scale(1.08) translateY(-8px) rotate(4deg); }
+  100% { opacity: 1; transform: scale(1) translateY(0) rotate(0deg); }
+}
+
+@keyframes trophyPartyBob {
+  0%, 100% { transform: translateY(0) rotate(-2.5deg); }
+  50% { transform: translateY(-9px) rotate(2.5deg); }
+}
+
+@keyframes crownLevitate {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-7px); }
+}
+
+@keyframes titleBurstIn {
+  0% { opacity: 0; transform: scale(0.68) translateY(22px); }
+  70% { opacity: 1; transform: scale(1.05) translateY(-3px); }
+  100% { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+@keyframes fadeSlideUp {
+  0% { opacity: 0; transform: translateY(16px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+
 @media (max-width: 480px) {
   .award-avatar-frame {
     width: 108px;
@@ -3113,7 +3486,13 @@ body.award-theme--speed_demon .brand__text {
   .abg-siren,
   .abg-telepathy-ring,
   .abg-fan-rays,
-  .abg-heart {
+  .abg-heart,
+  .abg-intro-rays,
+  .abg-confetti,
+  .abg-finale-rays,
+  .abg-gala-beam,
+  .abg-gala-dust,
+  .finale-crown-bob {
     animation: none !important;
   }
   .prompt-card {

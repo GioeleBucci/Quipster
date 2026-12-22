@@ -167,6 +167,26 @@ export function playAwardReveal(awardId) {
     [587.33, 739.99, 880, 1174.66].forEach((freq, i) => {
       playTone({ freq, duration: 0.16, type: 'triangle', gain: 0.13, delay: i * 0.08 });
     });
+  } else if (awardId === 'honorable_mentions_intro') {
+    // Upbeat comic game-show bumper jingle
+    const notes = [392.0, 523.25, 659.25, 783.99, 1046.5];
+    notes.forEach((freq, i) => {
+      playTone({
+        freq,
+        duration: i === notes.length - 1 ? 0.42 : 0.12,
+        type: 'triangle',
+        gain: 0.14,
+        delay: i * 0.085
+      });
+    });
+  } else if (awardId === 'final_leaderboard_intro') {
+    // Dramatic gala timpani swell + golden brass chord
+    [0, 0.16, 0.3, 0.42].forEach((d, idx) => {
+      playTone({ freq: 130 + idx * 18, endFreq: 95, duration: 0.1, type: 'triangle', gain: 0.1, delay: d });
+    });
+    [261.63, 392.0, 523.25, 659.25, 783.99].forEach((freq) => {
+      playTone({ freq, duration: 0.65, type: 'triangle', gain: 0.09, delay: 0.52 });
+    });
   } else {
     playFanfare();
     return;

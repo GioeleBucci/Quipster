@@ -1,5 +1,5 @@
 import { firebaseConfig } from '../firebase-config.js';
-import { AWARD_IDS, HOST_HANDOVER_DELAY_MS, timestampToMillis } from './constants.js';
+import { HOST_HANDOVER_DELAY_MS, PREVIEW_ANIMATION_IDS, timestampToMillis } from './constants.js';
 import { getActiveLanguage, t } from './i18n.js';
 import { isMuted, playPop, toggleMute } from './sound.js';
 import {
@@ -157,8 +157,8 @@ function mountLazyView(moduleName, mountFn, expectedKey, { loadingText = t('app.
 
 /**
  * Hidden animation preview route matcher:
- * supports #/animations/1..6, #animations/1..6, and /animations/1..6.
- * Returns zero-based index (0..5) or null if not a preview URL.
+ * supports #/animations/1..8, #animations/1..8, and /animations/1..8.
+ * Returns zero-based index (0..7) or null if not a preview URL.
  */
 function getAnimationPreviewIndex() {
   const hashMatch = window.location.hash.match(/^#\/?animations\/(\d+)\/?$/i);
@@ -166,7 +166,7 @@ function getAnimationPreviewIndex() {
   const raw = hashMatch ? hashMatch[1] : pathMatch ? pathMatch[1] : null;
   if (!raw) return null;
   const num = Number.parseInt(raw, 10);
-  if (!Number.isInteger(num) || num < 1 || num > AWARD_IDS.length) return null;
+  if (!Number.isInteger(num) || num < 1 || num > PREVIEW_ANIMATION_IDS.length) return null;
   return num - 1;
 }
 

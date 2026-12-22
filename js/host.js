@@ -474,22 +474,18 @@ export async function advanceRevealStep() {
         };
       }
 
-      // Final round finished -> Honorable Mentions (if any qualified), otherwise Final Podium!
+      // Final round finished -> Honorable Mentions intro (if any qualified) + awards + Final Leaderboard intro!
       if (isLastRound) {
         const pickedAwards = selectHonorableMentions(room.stats, state.players, room.round);
+        const sequence = [];
         if (pickedAwards.length > 0) {
-          return {
-            phase: 'awards',
-            awards: pickedAwards,
-            awardIndex: 0,
-            phaseDuration: 0,
-            phaseStartedAt: null,
-            phaseEndsAt: null
-          };
+          sequence.push({ id: 'honorable_mentions_intro' });
+          sequence.push(...pickedAwards);
         }
+        sequence.push({ id: 'final_leaderboard_intro' });
         return {
-          phase: 'final',
-          awards: [],
+          phase: 'awards',
+          awards: sequence,
           awardIndex: 0,
           phaseDuration: 0,
           phaseStartedAt: null,

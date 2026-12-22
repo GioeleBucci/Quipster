@@ -11,6 +11,15 @@ export const AWARD_IDS = [
   'mind_reader',
   'biggest_fan'
 ];
+export const TRANSITION_ANIMATION_IDS = [
+  'honorable_mentions_intro',
+  'final_leaderboard_intro'
+];
+export const PREVIEW_ANIMATION_IDS = [
+  'honorable_mentions_intro',
+  ...AWARD_IDS,
+  'final_leaderboard_intro'
+];
 
 export const MIN_PLAYERS = 3;
 export const MAX_PLAYERS = 8;

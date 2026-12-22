@@ -1,9 +1,10 @@
 import { createAvatarSvg } from '../avatars.js';
 import {
   AVATARS,
-  AWARD_IDS,
   AWARD_REVEAL_DELAY_MS,
-  getAvatar
+  getAvatar,
+  PREVIEW_ANIMATION_IDS,
+  TRANSITION_ANIMATION_IDS
 } from '../constants.js';
 import { advanceAwardStep } from '../host.js';
 import { t } from '../i18n.js';
@@ -12,6 +13,10 @@ import { isHost, state } from '../state.js';
 import { clearNode, el, showToast } from '../ui.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
+
+function isTransitionAnimation(id) {
+  return TRANSITION_ANIMATION_IDS.includes(id);
+}
 
 const AWARD_META = {
   speed_demon: { emoji: '⚡', index: 1 },
@@ -39,7 +44,12 @@ function svgNode(tag, attrs = {}, ...children) {
     if (v !== undefined && v !== null) node.setAttribute(k, String(v));
   }
   for (const c of children.flat()) {
-    if (c) node.appendChild(c);
+    if (c === null || c === undefined || c === false) continue;
+    if (typeof c === 'string' || typeof c === 'number') {
+      node.appendChild(document.createTextNode(String(c)));
+    } else if (c instanceof Node) {
+      node.appendChild(c);
+    }
   }
   return node;
 }
@@ -111,6 +121,260 @@ function createSweatDropSvg(className) {
       'stroke-width': 2.5,
       'stroke-linecap': 'round'
     })
+  );
+}
+
+function createAwardsShowTrophySvg(className) {
+  return svgNode(
+    'svg',
+    { viewBox: '0 0 180 170', class: className, 'aria-hidden': 'true', focusable: 'false' },
+    // Offset ink drop shadow
+    svgNode(
+      'g',
+      { transform: 'translate(5, 7)', opacity: '0.95' },
+      svgNode('path', {
+        d: 'M 46 32 L 134 32 L 126 84 C 123 106 108 118 90 118 C 72 118 57 106 54 84 Z',
+        fill: '#120829'
+      }),
+      svgNode('rect', { x: 79, y: 114, width: 22, height: 22, rx: 4, fill: '#120829' }),
+      svgNode('rect', { x: 52, y: 132, width: 76, height: 22, rx: 9, fill: '#120829' })
+    ),
+    // Left & right chunky handles
+    svgNode('path', {
+      d: 'M 49 46 C 24 46 22 86 52 88',
+      fill: 'none',
+      stroke: '#120829',
+      'stroke-width': 16,
+      'stroke-linecap': 'round'
+    }),
+    svgNode('path', {
+      d: 'M 49 46 C 24 46 22 86 52 88',
+      fill: 'none',
+      stroke: '#ffd01a',
+      'stroke-width': 8,
+      'stroke-linecap': 'round'
+    }),
+    svgNode('path', {
+      d: 'M 131 46 C 156 46 158 86 128 88',
+      fill: 'none',
+      stroke: '#120829',
+      'stroke-width': 16,
+      'stroke-linecap': 'round'
+    }),
+    svgNode('path', {
+      d: 'M 131 46 C 156 46 158 86 128 88',
+      fill: 'none',
+      stroke: '#ffad0a',
+      'stroke-width': 8,
+      'stroke-linecap': 'round'
+    }),
+    // Trophy stem
+    svgNode('rect', {
+      x: 79,
+      y: 112,
+      width: 22,
+      height: 24,
+      rx: 4,
+      fill: '#ffad0a',
+      stroke: '#120829',
+      'stroke-width': 4.5
+    }),
+    // Pedestal base
+    svgNode('rect', {
+      x: 52,
+      y: 132,
+      width: 76,
+      height: 22,
+      rx: 9,
+      fill: '#341573',
+      stroke: '#120829',
+      'stroke-width': 4.5
+    }),
+    svgNode('rect', {
+      x: 68,
+      y: 139,
+      width: 44,
+      height: 8,
+      rx: 4,
+      fill: '#ffd01a',
+      stroke: '#120829',
+      'stroke-width': 2.2
+    }),
+    // Main golden cup
+    svgNode('path', {
+      d: 'M 46 32 L 134 32 L 126 84 C 123 106 108 118 90 118 C 72 118 57 106 54 84 Z',
+      fill: '#ffd01a',
+      stroke: '#120829',
+      'stroke-width': 4.8,
+      'stroke-linejoin': 'round'
+    }),
+    // Right-side warm amber 3D shade
+    svgNode('path', {
+      d: 'M 102 34 L 131 34 L 124 83 C 121 103 108 114 92 115 C 103 108 109 95 111 79 Z',
+      fill: '#ff9f1a'
+    }),
+    // Crisp top rim lip
+    svgNode('rect', {
+      x: 41,
+      y: 23,
+      width: 98,
+      height: 14,
+      rx: 7,
+      fill: '#ffe640',
+      stroke: '#120829',
+      'stroke-width': 4.5
+    }),
+    // Left specular shine
+    svgNode('path', {
+      d: 'M 57 47 L 62 82',
+      fill: 'none',
+      stroke: '#fff9c4',
+      'stroke-width': 5,
+      'stroke-linecap': 'round',
+      opacity: '0.85'
+    }),
+    // Bold pink star emblem on trophy belly
+    svgNode('polygon', {
+      points: '90,50 96,65 112,66 99,76 103,92 90,83 77,92 81,76 68,66 84,65',
+      fill: '#ff3d9a',
+      stroke: '#120829',
+      'stroke-width': 3.8,
+      'stroke-linejoin': 'round'
+    }),
+    // Mini celebratory sparkles around rim
+    svgNode('polygon', {
+      points: '28,20 31,27 38,30 31,33 28,40 25,33 18,30 25,27',
+      fill: '#34e5ff',
+      stroke: '#120829',
+      'stroke-width': 2.5,
+      'stroke-linejoin': 'round'
+    }),
+    svgNode('polygon', {
+      points: '152,18 155,25 162,28 155,31 152,38 149,31 142,28 149,25',
+      fill: '#95f94c',
+      stroke: '#120829',
+      'stroke-width': 2.5,
+      'stroke-linejoin': 'round'
+    })
+  );
+}
+
+function createGrandFinaleCrownSvg(className) {
+  return svgNode(
+    'svg',
+    { viewBox: '0 0 210 180', class: className, 'aria-hidden': 'true', focusable: 'false' },
+    // Soft radial halo behind crown
+    svgNode('circle', { cx: 105, cy: 66, r: 52, fill: 'rgba(255, 214, 51, 0.16)' }),
+    // Royal hovering crown group
+    svgNode(
+      'g',
+      { class: 'finale-crown-bob' },
+      // Crown ink shadow
+      svgNode('path', {
+        d: 'M 56 88 L 44 42 L 78 60 L 105 26 L 132 60 L 166 42 L 154 88 Z',
+        fill: '#120829',
+        transform: 'translate(4, 6)'
+      }),
+      // Main golden crown
+      svgNode('path', {
+        d: 'M 56 88 L 44 42 L 78 60 L 105 26 L 132 60 L 166 42 L 154 88 Z',
+        fill: '#ffd01a',
+        stroke: '#120829',
+        'stroke-width': 4.8,
+        'stroke-linejoin': 'round'
+      }),
+      // Right-half warm gold shading
+      svgNode('path', {
+        d: 'M 105 29 L 132 62 L 163 45 L 152 86 L 105 86 Z',
+        fill: '#ffad0a'
+      }),
+      // Crown base band
+      svgNode('rect', {
+        x: 54,
+        y: 78,
+        width: 102,
+        height: 16,
+        rx: 7,
+        fill: '#ff8400',
+        stroke: '#120829',
+        'stroke-width': 4.2
+      }),
+      // Crown jewels
+      svgNode('circle', { cx: 105, cy: 86, r: 5.5, fill: '#ff3d9a', stroke: '#120829', 'stroke-width': 2.5 }),
+      svgNode('circle', { cx: 76, cy: 86, r: 4.5, fill: '#34e5ff', stroke: '#120829', 'stroke-width': 2.3 }),
+      svgNode('circle', { cx: 134, cy: 86, r: 4.5, fill: '#34e5ff', stroke: '#120829', 'stroke-width': 2.3 }),
+      // Specular highlight along left edge
+      svgNode('path', {
+        d: 'M 50 47 L 77 61 L 102 31',
+        fill: 'none',
+        stroke: '#fff7b2',
+        'stroke-width': 3.2,
+        'stroke-linecap': 'round',
+        'stroke-linejoin': 'round'
+      }),
+      // Spherical golden crown tips
+      svgNode('circle', { cx: 43, cy: 38, r: 7.5, fill: '#ffe640', stroke: '#120829', 'stroke-width': 3.5 }),
+      svgNode('circle', { cx: 41, cy: 36, r: 2.2, fill: '#ffffff' }),
+      svgNode('circle', { cx: 105, cy: 22, r: 9, fill: '#ffe640', stroke: '#120829', 'stroke-width': 3.5 }),
+      svgNode('circle', { cx: 102.5, cy: 19.5, r: 2.8, fill: '#ffffff' }),
+      svgNode('circle', { cx: 167, cy: 38, r: 7.5, fill: '#ffe640', stroke: '#120829', 'stroke-width': 3.5 }),
+      svgNode('circle', { cx: 165, cy: 36, r: 2.2, fill: '#ffffff' })
+    ),
+    // Sleek 3-step VIP golden podium silhouette
+    svgNode(
+      'g',
+      {},
+      // Ground shadow
+      svgNode('ellipse', { cx: 105, cy: 163, rx: 78, ry: 9, fill: 'rgba(6, 2, 17, 0.65)' }),
+      // 2nd place left block
+      svgNode('rect', {
+        x: 34,
+        y: 124,
+        width: 44,
+        height: 36,
+        rx: 7,
+        fill: '#47228c',
+        stroke: '#120829',
+        'stroke-width': 4
+      }),
+      svgNode('rect', { x: 38, y: 128, width: 36, height: 6, rx: 3, fill: '#c8d6f0' }),
+      // 3rd place right block
+      svgNode('rect', {
+        x: 132,
+        y: 132,
+        width: 44,
+        height: 28,
+        rx: 7,
+        fill: '#3c1b78',
+        stroke: '#120829',
+        'stroke-width': 4
+      }),
+      svgNode('rect', { x: 136, y: 136, width: 36, height: 6, rx: 3, fill: '#f3a45b' }),
+      // 1st place center block
+      svgNode('rect', {
+        x: 75,
+        y: 108,
+        width: 60,
+        height: 52,
+        rx: 9,
+        fill: '#ffd01a',
+        stroke: '#120829',
+        'stroke-width': 4.5
+      }),
+      svgNode('path', {
+        d: 'M 105 110 L 131 110 Q 133 110 133 116 L 133 158 L 105 158 Z',
+        fill: '#ffad0a'
+      }),
+      svgNode('text', {
+        x: 105,
+        y: 145,
+        'text-anchor': 'middle',
+        fill: '#120829',
+        'font-family': 'Lilita One, Arial Black, sans-serif',
+        'font-size': '30',
+        'font-weight': '700'
+      }, '1')
+    )
   );
 }
 
@@ -195,6 +459,34 @@ function createAwardBackdrop(awardId) {
       el('span', { className: 'abg-heart abg-heart--5' }, '♥'),
       el('span', { className: 'abg-heart abg-heart--6' }, '💖'),
       el('span', { className: 'abg-heart abg-heart--7' }, '✦')
+    );
+  } else if (awardId === 'honorable_mentions_intro') {
+    backdrop.append(
+      el('div', { className: 'abg-intro-rays' }),
+      el('div', { className: 'abg-intro-vignette' }),
+      el('span', { className: 'abg-confetti abg-confetti--1' }, '★'),
+      el('span', { className: 'abg-confetti abg-confetti--2' }, '◆'),
+      el('span', { className: 'abg-confetti abg-confetti--3' }, '●'),
+      el('span', { className: 'abg-confetti abg-confetti--4' }, '★'),
+      el('span', { className: 'abg-confetti abg-confetti--5' }, '▲'),
+      el('span', { className: 'abg-confetti abg-confetti--6' }, '✦'),
+      el('span', { className: 'abg-confetti abg-confetti--7' }, '◆'),
+      el('span', { className: 'abg-confetti abg-confetti--8' }, '★')
+    );
+  } else if (awardId === 'final_leaderboard_intro') {
+    backdrop.append(
+      el('div', { className: 'abg-finale-glow' }),
+      el('div', { className: 'abg-finale-rays' }),
+      el('div', { className: 'abg-gala-beam abg-gala-beam--left' }),
+      el('div', { className: 'abg-gala-beam abg-gala-beam--right' }),
+      el('span', { className: 'abg-gala-dust abg-gala-dust--1' }, '✦'),
+      el('span', { className: 'abg-gala-dust abg-gala-dust--2' }, '✧'),
+      el('span', { className: 'abg-gala-dust abg-gala-dust--3' }, '✦'),
+      el('span', { className: 'abg-gala-dust abg-gala-dust--4' }, '★'),
+      el('span', { className: 'abg-gala-dust abg-gala-dust--5' }, '✧'),
+      el('span', { className: 'abg-gala-dust abg-gala-dust--6' }, '✦'),
+      el('span', { className: 'abg-gala-dust abg-gala-dust--7' }, '★'),
+      el('span', { className: 'abg-gala-dust abg-gala-dust--8' }, '✧')
     );
   }
 
@@ -398,7 +690,7 @@ function clearBodyAwardTheme() {
   const existing = document.getElementById('award-backdrop-host');
   if (existing) existing.remove();
   document.body.classList.remove('is-award-takeover');
-  for (const id of AWARD_IDS) {
+  for (const id of PREVIEW_ANIMATION_IDS) {
     document.body.classList.remove(`award-theme--${id}`);
   }
 }
@@ -417,6 +709,60 @@ function applyBodyAwardTheme(awardId) {
   return backdrop;
 }
 
+function renderTransitionSlide({ mountNode, transitionId }) {
+  clearNode(mountNode);
+  mountNode.classList.add('award-stage-mount--transition');
+  applyBodyAwardTheme(transitionId);
+
+  if (transitionId === 'honorable_mentions_intro') {
+    const slide = el(
+      'div',
+      { className: 'award-slide award-slide--transition award-slide--honorable_mentions_intro' },
+      el(
+        'div',
+        { className: 'hm-intro-badge' },
+        el('span', { className: 'hm-intro-badge__spark', 'aria-hidden': 'true' }, '★'),
+        el('span', {}, t('awards.introGameOver')),
+        el('span', { className: 'hm-intro-badge__spark', 'aria-hidden': 'true' }, '★')
+      ),
+      el(
+        'div',
+        { className: 'hm-intro-emblem' },
+        el('div', { className: 'hm-intro-burst', 'aria-hidden': 'true' }),
+        createAwardsShowTrophySvg('hm-intro-trophy'),
+        el('span', { className: 'hm-orbit hm-orbit--1', 'aria-hidden': 'true' }, '✦'),
+        el('span', { className: 'hm-orbit hm-orbit--2', 'aria-hidden': 'true' }, '★'),
+        el('span', { className: 'hm-orbit hm-orbit--3', 'aria-hidden': 'true' }, '✦')
+      ),
+      el('h1', { className: 'hm-intro-title' }, t('awards.introTitle')),
+      el('p', { className: 'hm-intro-tagline' }, t('awards.introTagline'))
+    );
+    mountNode.appendChild(slide);
+  } else if (transitionId === 'final_leaderboard_intro') {
+    const slide = el(
+      'div',
+      { className: 'award-slide award-slide--transition award-slide--final_leaderboard_intro' },
+      el('div', { className: 'finale-intro-eyebrow' }, t('awards.finaleEyebrow')),
+      el(
+        'div',
+        { className: 'finale-intro-emblem' },
+        el('div', { className: 'finale-ring finale-ring--1', 'aria-hidden': 'true' }),
+        el('div', { className: 'finale-ring finale-ring--2', 'aria-hidden': 'true' }),
+        createGrandFinaleCrownSvg('finale-intro-crown'),
+        el('span', { className: 'finale-glint finale-glint--1', 'aria-hidden': 'true' }, '✦'),
+        el('span', { className: 'finale-glint finale-glint--2', 'aria-hidden': 'true' }, '★'),
+        el('span', { className: 'finale-glint finale-glint--3', 'aria-hidden': 'true' }, '✦')
+      ),
+      el('h1', { className: 'finale-intro-title' }, t('awards.finaleTitle')),
+      el('p', { className: 'finale-intro-subtitle' }, t('awards.finaleSubtitle'))
+    );
+    mountNode.appendChild(slide);
+  }
+
+  playAwardReveal(transitionId);
+  return () => {};
+}
+
 function renderAwardSlide({
   mountNode,
   award,
@@ -424,7 +770,12 @@ function renderAwardSlide({
   target,
   onRevealed
 }) {
+  if (isTransitionAnimation(award.id)) {
+    return renderTransitionSlide({ mountNode, transitionId: award.id });
+  }
+
   clearNode(mountNode);
+  mountNode.classList.remove('award-stage-mount--transition');
   const awardId = award.id;
   const meta = AWARD_META[awardId] || { emoji: '🏆' };
   const backdrop = applyBodyAwardTheme(awardId);
@@ -538,7 +889,19 @@ export function mountAwardsView(container) {
       return;
     }
 
-    phasePill.textContent = t('awards.pill', { current: idx + 1, total: awards.length });
+    const award = awards[idx];
+    if (award.id === 'honorable_mentions_intro') {
+      phasePill.textContent = t('awards.introPill');
+    } else if (award.id === 'final_leaderboard_intro') {
+      phasePill.textContent = t('awards.finalePill');
+    } else {
+      const realAwards = awards.filter((a) => !isTransitionAnimation(a.id));
+      const realIdx = Math.max(0, realAwards.indexOf(award));
+      phasePill.textContent = t('awards.pill', {
+        current: realIdx + 1,
+        total: Math.max(1, realAwards.length)
+      });
+    }
     renderHostControls(idx, awards.length);
 
     if (idx === lastRenderedIndex) return;
@@ -549,8 +912,9 @@ export function mountAwardsView(container) {
       cancelSlideTimer = null;
     }
 
-    const award = awards[idx];
-    const winner = state.playersByUid.get(award.uid) || { name: t('player.unknown'), avatar: 0 };
+    const winner = award.uid
+      ? state.playersByUid.get(award.uid) || { name: t('player.unknown'), avatar: 0 }
+      : null;
     const target = award.targetUid
       ? state.playersByUid.get(award.targetUid) || { name: t('player.unknown'), avatar: 1 }
       : null;
@@ -591,6 +955,7 @@ function pickRandomSampleNames() {
 }
 
 function buildPreviewAward(awardId) {
+  if (isTransitionAnimation(awardId)) return { id: awardId };
   if (awardId === 'speed_demon') return { id: awardId, uid: 'preview-a', avgSec: 12.4 };
   if (awardId === 'master_of_mystery') return { id: awardId, uid: 'preview-a', pct: 85, fooled: 17, total: 20 };
   if (awardId === 'open_book') return { id: awardId, uid: 'preview-a', pct: 90, spotted: 18, total: 20 };
@@ -600,14 +965,14 @@ function buildPreviewAward(awardId) {
 }
 
 /**
- * Hidden standalone animation preview route (#/animations/1 .. #/animations/6).
+ * Hidden standalone animation preview route (#/animations/1 .. #/animations/8).
  * Picks a fresh random avatar on every load so every character can be tested easily.
  */
 export function mountAwardPreviewView(container, { index, onSelectIndex }) {
   clearNode(container);
 
-  const safeIndex = Math.max(0, Math.min(AWARD_IDS.length - 1, index));
-  const awardId = AWARD_IDS[safeIndex];
+  const safeIndex = Math.max(0, Math.min(PREVIEW_ANIMATION_IDS.length - 1, index));
+  const awardId = PREVIEW_ANIMATION_IDS[safeIndex];
   const award = buildPreviewAward(awardId);
 
   const winnerAvatar = pickRandomAvatarId();
@@ -621,7 +986,7 @@ export function mountAwardPreviewView(container, { index, onSelectIndex }) {
   const phasePill = el(
     'span',
     { className: 'phase-pill award-phase-pill' },
-    t('awards.previewPill', { current: safeIndex + 1, total: AWARD_IDS.length })
+    t('awards.previewPill', { current: safeIndex + 1, total: PREVIEW_ANIMATION_IDS.length })
   );
 
   const replayBtn = el(
@@ -646,7 +1011,7 @@ export function mountAwardPreviewView(container, { index, onSelectIndex }) {
       title: t('awards.nextPreview'),
       onClick: () => {
         playPop();
-        const nextIdx = (safeIndex + 1) % AWARD_IDS.length;
+        const nextIdx = (safeIndex + 1) % PREVIEW_ANIMATION_IDS.length;
         if (typeof onSelectIndex === 'function') onSelectIndex(nextIdx);
       }
     },
