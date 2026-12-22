@@ -1,17 +1,44 @@
-import { ACTIVE_AVATAR_IDS, DEFAULT_LANGUAGE, STORAGE_KEYS } from './constants.js';
 import {
-  getOwnPlayerDoc,
-  joinRoom,
+  ACTIVE_AVATAR_IDS,
+  DEFAULT_LANGUAGE,
   normalizeRoomCode,
-  subscribePlayers,
-  subscribeRoom
-} from './firebase.js';
+  STORAGE_KEYS
+} from './constants.js';
 import { normalizeLanguage, setActiveLanguage, t } from './i18n.js';
 
 const listeners = new Set();
 let unsubRoom = null;
 let unsubPlayers = null;
+let enterSessionSeq = 0;
+let firebaseModulePromise = null;
+let authReadyPromise = null;
 const promptsCache = new Map();
+
+export function loadFirebase() {
+  if (!firebaseModulePromise) {
+    firebaseModulePromise = import('./firebase.js').catch((err) => {
+      firebaseModulePromise = null;
+      throw err;
+    });
+  }
+  return firebaseModulePromise;
+}
+
+export function startBackgroundAuth() {
+  if (!authReadyPromise) {
+    authReadyPromise = loadFirebase()
+      .then((fb) => fb.ensureSignedIn())
+      .then((user) => {
+        state.uid = user.uid;
+        return user;
+      })
+      .catch((err) => {
+        authReadyPromise = null;
+        throw err;
+      });
+  }
+  return authReadyPromise;
+}
 
 export const state = {
   uid: null,
@@ -43,7 +70,8 @@ export const state = {
     guesses: 0
   },
   prefillJoinCode: '',
-  autoJoiningNextRoom: false
+  autoJoiningNextRoom: false,
+  landingSubmitting: false
 };
 
 export function subscribeState(fn) {
@@ -135,6 +163,7 @@ export function loadSavedProfile() {
 }
 
 export function detachRoomListeners() {
+  enterSessionSeq += 1;
   if (unsubRoom) {
     unsubRoom();
     unsubRoom = null;
@@ -159,68 +188,100 @@ export function leaveRoomLocal() {
   notifyState('leave');
 }
 
-export function enterRoom(code, onRoomError) {
+export function enterRoom(code, onRoomError, { initialRoom = null, initialPlayers = null } = {}) {
   detachRoomListeners();
+  const sessionSeq = enterSessionSeq;
+
   state.roomCode = code;
-  state.room = null;
-  state.players = [];
-  state.playersByUid = new Map();
+  state.room = initialRoom || null;
+  state.players = Array.isArray(initialPlayers) ? initialPlayers : [];
+  state.playersByUid = new Map(state.players.map((p) => [p.uid, p]));
   state.autoJoiningNextRoom = false;
-  resetRoundData(0);
+  resetRoundData(initialRoom?.round || 0);
+
+  if (initialRoom) {
+    setActiveLanguage(initialRoom.settings?.language || DEFAULT_LANGUAGE);
+  }
 
   localStorage.setItem(STORAGE_KEYS.LAST_ROOM, code);
   setHashRoomCode(code);
 
-  unsubRoom = subscribeRoom(
-    code,
-    (room) => {
-      if (!room) {
-        leaveRoomLocal();
-        if (onRoomError) onRoomError(t('app.roomGone'));
-        return;
-      }
+  // Render immediately when seeded with optimistic room/player data (or show joining state).
+  notifyState(initialRoom ? 'phase' : 'enter');
 
-      const prevPhase = state.room?.phase;
-      const prevRound = state.room?.round;
-      const prevReveal = state.room?.revealIndex;
-      const prevAward = state.room?.awardIndex;
+  loadFirebase()
+    .then(({ subscribePlayers, subscribeRoom }) => {
+      if (sessionSeq !== enterSessionSeq || state.roomCode !== code) return;
 
-      if (prevRound !== room.round) {
-        resetRoundData(room.round);
-      }
+      unsubRoom = subscribeRoom(
+        code,
+        (room) => {
+          if (sessionSeq !== enterSessionSeq) return;
+          if (!room) {
+            leaveRoomLocal();
+            if (onRoomError) onRoomError(t('app.roomGone'));
+            return;
+          }
 
-      state.room = room;
-      setActiveLanguage(room.settings?.language || DEFAULT_LANGUAGE);
+          const prevPhase = state.room?.phase;
+          const prevRound = state.room?.round;
+          const prevReveal = state.room?.revealIndex;
+          const prevAward = state.room?.awardIndex;
 
-      const reason =
-        prevPhase !== room.phase
-          ? 'phase'
-          : prevRound !== room.round
-            ? 'round'
-            : prevReveal !== room.revealIndex
-              ? 'reveal'
-              : prevAward !== room.awardIndex
-                ? 'award'
-                : 'room';
+          if (prevRound !== room.round) {
+            resetRoundData(room.round);
+          }
 
-      notifyState(reason);
-    },
-    (err) => {
+          state.room = room;
+          setActiveLanguage(room.settings?.language || DEFAULT_LANGUAGE);
+
+          const reason =
+            prevPhase !== room.phase
+              ? 'phase'
+              : prevRound !== room.round
+                ? 'round'
+                : prevReveal !== room.revealIndex
+                  ? 'reveal'
+                  : prevAward !== room.awardIndex
+                    ? 'award'
+                    : 'room';
+
+          notifyState(reason);
+        },
+        (err) => {
+          if (sessionSeq !== enterSessionSeq) return;
+          if (onRoomError) onRoomError(err?.message || t('app.roomLost'));
+        }
+      );
+
+      unsubPlayers = subscribePlayers(
+        code,
+        (players) => {
+          if (sessionSeq !== enterSessionSeq) return;
+          state.players = players;
+          state.playersByUid = new Map(players.map((p) => [p.uid, p]));
+          notifyState('players');
+        },
+        (err) => {
+          if (sessionSeq !== enterSessionSeq) return;
+          if (onRoomError) onRoomError(err?.message || t('app.playersSyncErr'));
+        }
+      );
+    })
+    .catch((err) => {
+      if (sessionSeq !== enterSessionSeq) return;
       if (onRoomError) onRoomError(err?.message || t('app.roomLost'));
-    }
-  );
+    });
+}
 
-  unsubPlayers = subscribePlayers(
-    code,
-    (players) => {
-      state.players = players;
-      state.playersByUid = new Map(players.map((p) => [p.uid, p]));
-      notifyState('players');
-    },
-    (err) => {
-      if (onRoomError) onRoomError(err?.message || t('app.playersSyncErr'));
-    }
-  );
+export function getReconnectCandidate() {
+  const hashCode = getHashRoomCode();
+  const savedCode = normalizeRoomCode(localStorage.getItem(STORAGE_KEYS.LAST_ROOM) || '');
+  return {
+    hashCode,
+    savedCode,
+    candidate: hashCode || savedCode
+  };
 }
 
 /**
@@ -228,17 +289,36 @@ export function enterRoom(code, onRoomError) {
  * Only rejoins automatically if players/{uid} already exists in that room.
  */
 export async function tryAutoReconnect(uid, onRoomError) {
-  const hashCode = getHashRoomCode();
-  const savedCode = normalizeRoomCode(localStorage.getItem(STORAGE_KEYS.LAST_ROOM) || '');
-  const candidate = hashCode || savedCode;
+  const { hashCode, savedCode, candidate } = getReconnectCandidate();
 
   if (!candidate || candidate.length !== 4) {
     return false;
   }
 
-  const membership = await getOwnPlayerDoc(candidate, uid);
-  if (membership) {
-    enterRoom(candidate, onRoomError);
+  const { getOwnPlayerDoc, getRoomOnce, wasJustCreatedAnonymousUser } = await loadFirebase();
+
+  // A freshly minted anonymous UID cannot already belong to any existing room.
+  if (wasJustCreatedAnonymousUser()) {
+    if (hashCode) {
+      state.prefillJoinCode = hashCode;
+    }
+    if (savedCode === candidate) {
+      localStorage.removeItem(STORAGE_KEYS.LAST_ROOM);
+    }
+    return false;
+  }
+
+  const [membership, room] = await Promise.all([
+    getOwnPlayerDoc(candidate, uid),
+    getRoomOnce(candidate)
+  ]);
+
+  if (state.roomCode || state.landingSubmitting) {
+    return Boolean(state.roomCode);
+  }
+
+  if (membership && room) {
+    enterRoom(candidate, onRoomError, { initialRoom: room });
     return true;
   }
 
@@ -264,13 +344,14 @@ export async function followNextRoom(nextCode, onRoomError) {
   const avatar = ACTIVE_AVATAR_IDS.includes(me.avatar) ? me.avatar : ACTIVE_AVATAR_IDS[0];
 
   try {
-    await joinRoom({
+    const { joinRoom } = await loadFirebase();
+    const result = await joinRoom({
       code: nextCode,
       uid: state.uid,
       playerName: name,
       avatar
     });
-    enterRoom(nextCode, onRoomError);
+    enterRoom(nextCode, onRoomError, { initialRoom: result.room });
   } catch (err) {
     state.autoJoiningNextRoom = false;
     if (onRoomError) onRoomError(err?.message || t('app.autoJoinErr'));

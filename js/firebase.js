@@ -12,6 +12,7 @@ import {
   getDocs,
   getFirestore,
   increment,
+  initializeFirestore,
   onSnapshot,
   query,
   runTransaction,
@@ -22,10 +23,6 @@ import {
   where,
   writeBatch
 } from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js';
-import {
-  initializeAppCheck,
-  ReCaptchaEnterpriseProvider
-} from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-app-check.js';
 
 import { firebaseConfig, recaptchaEnterpriseSiteKey } from '../firebase-config.js';
 import {
@@ -34,14 +31,21 @@ import {
   DEFAULT_LANGUAGE,
   DEFAULT_ROUNDS,
   MAX_PLAYERS,
+  normalizeRoomCode,
   ROOM_CODE_ALPHABET,
-  ROOM_CODE_LENGTH
+  ROOM_CODE_LENGTH,
+  timestampToMillis
 } from './constants.js';
 import { normalizeLanguage, t } from './i18n.js';
+
+export { normalizeRoomCode, timestampToMillis };
 
 let app = null;
 let auth = null;
 let db = null;
+let appCheckInitPromise = null;
+let authPromise = null;
+let signedInWasNew = false;
 
 export class GameError extends Error {
   constructor(code, message) {
@@ -71,20 +75,38 @@ export function initFirebase() {
     recaptchaEnterpriseSiteKey !== 'YOUR_RECAPTCHA_ENTERPRISE_SITE_KEY'
   );
 
-  if (hasAppCheckKey) {
+  if (hasAppCheckKey && !appCheckInitPromise) {
     const isLocalhost = ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname);
     if (isLocalhost) {
       // Generates a local debug token in the browser console to register in Firebase Console.
       self.FIREBASE_APPCHECK_DEBUG_TOKEN = true;
     }
-    initializeAppCheck(app, {
-      provider: new ReCaptchaEnterpriseProvider(recaptchaEnterpriseSiteKey),
-      isTokenAutoRefreshEnabled: true
-    });
+    // Load the App Check SDK only when a real reCAPTCHA Enterprise key is configured.
+    appCheckInitPromise = import('https://www.gstatic.com/firebasejs/13.5.1/firebase-app-check.js')
+      .then(({ initializeAppCheck, ReCaptchaEnterpriseProvider }) => {
+        initializeAppCheck(app, {
+          provider: new ReCaptchaEnterpriseProvider(recaptchaEnterpriseSiteKey),
+          isTokenAutoRefreshEnabled: true
+        });
+      })
+      .catch((err) => {
+        console.warn('Could not initialize Firebase App Check:', err);
+      });
   }
 
   auth = getAuth(app);
-  db = getFirestore(app);
+  try {
+    // Auto-detect long-polling to avoid multi-second WebChannel stalls on restrictive networks.
+    db = initializeFirestore(app, {
+      experimentalAutoDetectLongPolling: true
+    });
+  } catch (err) {
+    if (err?.code === 'failed-precondition') {
+      db = getFirestore(app);
+    } else {
+      throw err;
+    }
+  }
   return { app, auth, db };
 }
 
@@ -93,30 +115,48 @@ export function getDb() {
   return db;
 }
 
+export function wasJustCreatedAnonymousUser() {
+  return signedInWasNew;
+}
+
 export function ensureSignedIn() {
   initFirebase();
-  return new Promise((resolve, reject) => {
-    const unsub = onAuthStateChanged(
-      auth,
-      async (user) => {
-        unsub();
-        if (user) {
-          resolve(user);
-          return;
-        }
-        try {
-          const cred = await signInAnonymously(auth);
-          resolve(cred.user);
-        } catch (err) {
+  if (authPromise) return authPromise;
+
+  authPromise = (async () => {
+    if (appCheckInitPromise) {
+      await appCheckInitPromise;
+    }
+    return new Promise((resolve, reject) => {
+      const unsub = onAuthStateChanged(
+        auth,
+        async (user) => {
+          unsub();
+          if (user) {
+            signedInWasNew = false;
+            resolve(user);
+            return;
+          }
+          try {
+            const cred = await signInAnonymously(auth);
+            signedInWasNew = true;
+            resolve(cred.user);
+          } catch (err) {
+            reject(err);
+          }
+        },
+        (err) => {
+          unsub();
           reject(err);
         }
-      },
-      (err) => {
-        unsub();
-        reject(err);
-      }
-    );
+      );
+    });
+  })().catch((err) => {
+    authPromise = null;
+    throw err;
   });
+
+  return authPromise;
 }
 
 export function generateRoomCode() {
@@ -127,13 +167,6 @@ export function generateRoomCode() {
     code += ROOM_CODE_ALPHABET[bytes[i] % ROOM_CODE_ALPHABET.length];
   }
   return code;
-}
-
-export function normalizeRoomCode(raw) {
-  return String(raw || '')
-    .toUpperCase()
-    .replace(/[^A-Z]/g, '')
-    .slice(0, ROOM_CODE_LENGTH);
 }
 
 export function roomDocRef(code) {
@@ -185,45 +218,70 @@ export async function createRoom({
     answerTime: DEFAULT_ANSWER_TIME,
     guessTime: DEFAULT_GUESS_TIME,
     language: DEFAULT_LANGUAGE
-  }
+  },
+  excludeCode = ''
 }) {
-  for (let attempt = 0; attempt < 6; attempt++) {
-    const code = generateRoomCode();
-    const ref = roomDocRef(code);
-    const existing = await getDoc(ref);
-    if (existing.exists()) continue;
+  const roomData = {
+    host: hostUid,
+    phase: 'lobby',
+    round: 0,
+    totalRounds,
+    prompt: '',
+    usedPrompts: [],
+    order: [],
+    revealIndex: 0,
+    submittedCount: 0,
+    phaseStartedAt: null,
+    phaseEndsAt: null,
+    phaseDuration: 0,
+    scores: { [hostUid]: 0 },
+    stats: {},
+    awards: [],
+    awardIndex: 0,
+    settings: {
+      answerTime: settings.answerTime ?? DEFAULT_ANSWER_TIME,
+      guessTime: settings.guessTime ?? DEFAULT_GUESS_TIME,
+      language: normalizeLanguage(settings.language)
+    },
+    nextRoom: null
+  };
+  const hostPlayer = {
+    name: playerName,
+    avatar
+  };
 
+  const tried = new Set();
+  if (excludeCode) tried.add(excludeCode);
+
+  for (let attempt = 0; attempt < 6; attempt++) {
+    let code = generateRoomCode();
+    while (tried.has(code)) {
+      code = generateRoomCode();
+    }
+    tried.add(code);
+
+    const ref = roomDocRef(code);
     const batch = writeBatch(getDb());
-    batch.set(ref, {
-      host: hostUid,
-      phase: 'lobby',
-      round: 0,
-      totalRounds,
-      prompt: '',
-      usedPrompts: [],
-      order: [],
-      revealIndex: 0,
-      submittedCount: 0,
-      phaseStartedAt: null,
-      phaseEndsAt: null,
-      phaseDuration: 0,
-      scores: { [hostUid]: 0 },
-      stats: {},
-      awards: [],
-      awardIndex: 0,
-      settings: {
-        answerTime: settings.answerTime ?? DEFAULT_ANSWER_TIME,
-        guessTime: settings.guessTime ?? DEFAULT_GUESS_TIME,
-        language: normalizeLanguage(settings.language)
-      },
-      nextRoom: null
-    });
-    batch.set(playerDocRef(code, hostUid), {
-      name: playerName,
-      avatar
-    });
-    await batch.commit();
-    return code;
+    batch.set(ref, roomData);
+    batch.set(playerDocRef(code, hostUid), hostPlayer);
+
+    try {
+      await batch.commit();
+      return {
+        code,
+        room: { id: code, ...roomData },
+        players: [{ uid: hostUid, ...hostPlayer }]
+      };
+    } catch (err) {
+      if (err?.code === 'permission-denied') {
+        // Distinguish a rare 1-in-331,776 room code collision from a genuine permission error.
+        const existing = await getDoc(ref).catch(() => null);
+        if (existing && existing.exists()) {
+          continue;
+        }
+      }
+      throw err;
+    }
   }
   throw new GameError('room-collision', t('err.roomCollision'));
 }
@@ -234,13 +292,16 @@ export async function joinRoom({ code, uid, playerName, avatar }) {
     throw new GameError('invalid-code', t('err.invalidCode'));
   }
 
-  const room = await getRoomOnce(cleanCode);
+  // Fetch room metadata and existing player membership in parallel to save a round-trip.
+  const [room, existingPlayer] = await Promise.all([
+    getRoomOnce(cleanCode),
+    getOwnPlayerDoc(cleanCode, uid)
+  ]);
   if (!room) {
     throw new GameError('not-found', t('err.notFound', { code: cleanCode }));
   }
 
   // Returning players can always rejoin a room they are already in.
-  const existingPlayer = await getOwnPlayerDoc(cleanCode, uid);
   if (existingPlayer) {
     return { code: cleanCode, room, rejoined: true };
   }
@@ -419,11 +480,4 @@ export function getServerTimestamp() {
 
 export function timestampAfterSeconds(seconds) {
   return Timestamp.fromMillis(Date.now() + seconds * 1000);
-}
-
-export function timestampToMillis(ts) {
-  if (!ts) return null;
-  if (typeof ts.toMillis === 'function') return ts.toMillis();
-  if (typeof ts.seconds === 'number') return ts.seconds * 1000 + Math.floor((ts.nanoseconds || 0) / 1e6);
-  return null;
 }

@@ -71,3 +71,17 @@ export function getAvatar(index) {
   const safeIdx = Number.isInteger(index) && index >= 0 && index < AVATARS.length ? index : 0;
   return AVATARS[safeIdx];
 }
+
+export function normalizeRoomCode(raw) {
+  return String(raw || '')
+    .toUpperCase()
+    .replace(/[^A-Z]/g, '')
+    .slice(0, ROOM_CODE_LENGTH);
+}
+
+export function timestampToMillis(ts) {
+  if (!ts) return null;
+  if (typeof ts.toMillis === 'function') return ts.toMillis();
+  if (typeof ts.seconds === 'number') return ts.seconds * 1000 + Math.floor((ts.nanoseconds || 0) / 1e6);
+  return null;
+}

@@ -1,7 +1,14 @@
 import { createAvatarSvg } from './avatars.js';
 import { getAvatar } from './constants.js';
 import { LANGUAGE_OPTIONS, t } from './i18n.js';
-import { createQrSvg } from './qrcode.js';
+
+let qrModulePromise = null;
+function loadQrModule() {
+  if (!qrModulePromise) {
+    qrModulePromise = import('./qrcode.js');
+  }
+  return qrModulePromise;
+}
 
 /**
  * Safe DOM element builder. Never uses innerHTML; all strings become text nodes.
@@ -229,10 +236,21 @@ export function showQrModal({ url, code }) {
   doneBtn.textContent = t('app.close');
 
   clearNode(frameEl);
-  frameEl.appendChild(createQrSvg(url, { label: t('lobby.qrAria', { code }) }));
   backdrop.classList.remove('hidden');
 
+  let closed = false;
+  loadQrModule()
+    .then(({ createQrSvg }) => {
+      if (closed) return;
+      clearNode(frameEl);
+      frameEl.appendChild(createQrSvg(url, { label: t('lobby.qrAria', { code }) }));
+    })
+    .catch((err) => {
+      console.error('Could not load QR code generator:', err);
+    });
+
   const cleanup = () => {
+    closed = true;
     backdrop.classList.add('hidden');
     closeBtn.removeEventListener('click', cleanup);
     doneBtn.removeEventListener('click', cleanup);

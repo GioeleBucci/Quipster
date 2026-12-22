@@ -2,16 +2,18 @@ import {
   DEFAULT_ANSWER_TIME,
   DEFAULT_GUESS_TIME,
   MAX_NAME_LENGTH,
+  normalizeRoomCode,
   ROOM_CODE_LENGTH
 } from '../constants.js';
-import { createRoom, joinRoom, normalizeRoomCode } from '../firebase.js';
 import { getActiveLanguage, t } from '../i18n.js';
 import { playJoin, playPop } from '../sound.js';
 import {
   enterRoom,
+  loadFirebase,
   loadSavedProfile,
   savePlayerProfile,
   setPreferredLanguage,
+  startBackgroundAuth,
   state
 } from '../state.js';
 import {
@@ -178,12 +180,16 @@ export function mountLandingView(container, { onRoomError }) {
         }
 
         busy = true;
+        state.landingSubmitting = true;
         submitBtn.disabled = true;
         submitBtn.textContent = mode === 'create' ? t('landing.opening') : t('landing.joining');
 
         try {
+          // Ensure background Firebase load + anonymous sign-in are complete (instant if already warmed up).
+          const [fb] = await Promise.all([loadFirebase(), startBackgroundAuth()]);
+
           if (mode === 'create') {
-            const code = await createRoom({
+            const created = await fb.createRoom({
               hostUid: state.uid,
               playerName: cleanName,
               avatar: initialAvatar,
@@ -197,10 +203,13 @@ export function mountLandingView(container, { onRoomError }) {
             state.draftJoinCode = '';
             state.landingMode = '';
             playJoin();
-            enterRoom(code, onRoomError);
+            enterRoom(created.code, onRoomError, {
+              initialRoom: created.room,
+              initialPlayers: created.players
+            });
           } else {
             const code = normalizeRoomCode(codeInput.value);
-            const result = await joinRoom({
+            const result = await fb.joinRoom({
               code,
               uid: state.uid,
               playerName: cleanName,
@@ -213,13 +222,17 @@ export function mountLandingView(container, { onRoomError }) {
             if (result.rejoined) {
               showToast(t('landing.welcomeBack', { code: result.code }), 'success');
             }
-            enterRoom(result.code, onRoomError);
+            enterRoom(result.code, onRoomError, {
+              initialRoom: result.room
+            });
           }
         } catch (err) {
           showError(err?.message || t('landing.errGeneric'));
           busy = false;
           submitBtn.disabled = false;
           submitBtn.textContent = mode === 'create' ? t('landing.createBtn') : t('landing.joinBtn');
+        } finally {
+          state.landingSubmitting = false;
         }
       }
     },

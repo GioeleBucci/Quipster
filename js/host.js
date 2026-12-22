@@ -576,7 +576,7 @@ export async function playAgainAsHost(onRoomError) {
   const oldRoom = state.room;
   const me = getMe() || loadSavedProfile();
 
-  const newCode = await createRoom({
+  const created = await createRoom({
     hostUid: state.uid,
     playerName: me.name || t('player.hostFallback'),
     avatar: ACTIVE_AVATAR_IDS.includes(me.avatar) ? me.avatar : ACTIVE_AVATAR_IDS[0],
@@ -585,10 +585,14 @@ export async function playAgainAsHost(onRoomError) {
       answerTime: oldRoom.settings?.answerTime ?? DEFAULT_ANSWER_TIME,
       guessTime: oldRoom.settings?.guessTime ?? DEFAULT_GUESS_TIME,
       language: normalizeLanguage(oldRoom.settings?.language)
-    }
+    },
+    excludeCode: oldCode
   });
 
-  await updateRoomFields(oldCode, { nextRoom: newCode });
-  enterRoom(newCode, onRoomError);
-  return newCode;
+  await updateRoomFields(oldCode, { nextRoom: created.code });
+  enterRoom(created.code, onRoomError, {
+    initialRoom: created.room,
+    initialPlayers: created.players
+  });
+  return created.code;
 }

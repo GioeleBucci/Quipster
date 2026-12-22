@@ -1,30 +1,21 @@
-import { AWARD_IDS, HOST_HANDOVER_DELAY_MS } from './constants.js';
-import {
-  ensureSignedIn,
-  isFirebaseConfigured,
-  takeOverHost,
-  timestampToMillis
-} from './firebase.js';
-import { stopHostController, syncHostController } from './host.js';
+import { firebaseConfig } from '../firebase-config.js';
+import { AWARD_IDS, HOST_HANDOVER_DELAY_MS, timestampToMillis } from './constants.js';
 import { getActiveLanguage, t } from './i18n.js';
 import { isMuted, playPop, toggleMute } from './sound.js';
 import {
   followNextRoom,
   getHashRoomCode,
+  getReconnectCandidate,
   isHost,
   leaveRoomLocal,
+  loadFirebase,
+  startBackgroundAuth,
   state,
   subscribeState,
   tryAutoReconnect
 } from './state.js';
 import { clearNode, el, showToast } from './ui.js';
-import { mountAnsweringView } from './views/answering.js';
-import { mountAwardPreviewView, mountAwardsView } from './views/awards.js';
-import { mountFinalView } from './views/final.js';
-import { mountGuessingView } from './views/guessing.js';
 import { mountLandingView } from './views/landing.js';
-import { mountLobbyView } from './views/lobby.js';
-import { mountRevealView } from './views/reveal.js';
 
 const appEl = document.getElementById('app');
 const roomPillEl = document.getElementById('room-pill');
@@ -38,11 +29,131 @@ const takeoverBtnEl = document.getElementById('takeover-btn');
 const brandLinkEl = document.getElementById('brand-link');
 const brandTextEl = document.getElementById('brand-text');
 
+const viewLoaders = {
+  lobby: () => import('./views/lobby.js'),
+  answering: () => import('./views/answering.js'),
+  guessing: () => import('./views/guessing.js'),
+  reveal: () => import('./views/reveal.js'),
+  awards: () => import('./views/awards.js'),
+  final: () => import('./views/final.js')
+};
+const viewModules = new Map();
+let hostModule = null;
+let hostModulePromise = null;
+
 let activeView = null;
 let activeViewKey = '';
+let pendingViewKey = '';
 let activeViewLang = '';
+let renderSeq = 0;
 let takingOver = false;
 let firebaseBootstrapped = false;
+
+function isFirebaseConfigured() {
+  return Boolean(
+    firebaseConfig &&
+    firebaseConfig.apiKey &&
+    firebaseConfig.apiKey !== 'YOUR_API_KEY' &&
+    firebaseConfig.projectId &&
+    firebaseConfig.projectId !== 'YOUR_PROJECT_ID'
+  );
+}
+
+function getViewModule(name) {
+  if (viewModules.has(name)) return Promise.resolve(viewModules.get(name));
+  const loader = viewLoaders[name];
+  if (!loader) return Promise.resolve(null);
+  return loader().then((mod) => {
+    viewModules.set(name, mod);
+    return mod;
+  });
+}
+
+function prefetchView(name) {
+  if (viewModules.has(name) || !viewLoaders[name]) return;
+  getViewModule(name).catch(() => {});
+}
+
+function loadHostModule() {
+  if (hostModule) return Promise.resolve(hostModule);
+  if (!hostModulePromise) {
+    hostModulePromise = import('./host.js')
+      .then((mod) => {
+        hostModule = mod;
+        return mod;
+      })
+      .catch((err) => {
+        hostModulePromise = null;
+        throw err;
+      });
+  }
+  return hostModulePromise;
+}
+
+function prefetchLobbyAssets() {
+  prefetchView('lobby');
+  loadHostModule().catch(() => {});
+}
+
+function syncHostControllerSafe() {
+  if (!state.roomCode || !state.room || !isHost()) {
+    if (hostModule) hostModule.syncHostController();
+    return;
+  }
+  if (hostModule) {
+    hostModule.syncHostController();
+    return;
+  }
+  loadHostModule()
+    .then((mod) => mod.syncHostController())
+    .catch((err) => console.error('Could not load host controller:', err));
+}
+
+function stopHostControllerSafe() {
+  if (hostModule) {
+    hostModule.stopHostController();
+  }
+}
+
+function renderLoadingSpinner(text) {
+  clearNode(appEl);
+  appEl.appendChild(
+    el(
+      'section',
+      { className: 'panel panel--center loading-panel' },
+      el('div', { className: 'spinner', 'aria-hidden': 'true' }),
+      el('p', { className: 'loading-panel__text' }, text)
+    )
+  );
+}
+
+function mountLazyView(moduleName, mountFn, expectedKey, { loadingText = t('app.loading'), prefetchNext = [] } = {}) {
+  const cached = viewModules.get(moduleName);
+  if (cached) {
+    pendingViewKey = '';
+    activeView = mountFn(cached);
+    for (const nextName of prefetchNext) prefetchView(nextName);
+    return;
+  }
+
+  const seq = ++renderSeq;
+  pendingViewKey = expectedKey;
+  renderLoadingSpinner(loadingText);
+
+  getViewModule(moduleName)
+    .then((mod) => {
+      if (seq !== renderSeq || activeViewKey !== expectedKey || !mod) return;
+      pendingViewKey = '';
+      activeView = mountFn(mod);
+      for (const nextName of prefetchNext) prefetchView(nextName);
+    })
+    .catch((err) => {
+      if (seq !== renderSeq) return;
+      pendingViewKey = '';
+      activeViewKey = '';
+      handleRoomError(err?.message);
+    });
+}
 
 /**
  * Hidden animation preview route matcher:
@@ -136,20 +247,27 @@ function renderCurrentView(reason = 'update') {
   const previewIdx = getAnimationPreviewIndex();
   if (previewIdx !== null) {
     const nextKey = `preview:${previewIdx}`;
-    if (nextKey === activeViewKey && !langChanged && activeView) {
+    if (!langChanged && ((nextKey === activeViewKey && activeView) || nextKey === pendingViewKey)) {
       return;
     }
+    renderSeq += 1;
+    pendingViewKey = '';
     if (activeView && typeof activeView.destroy === 'function') {
       activeView.destroy();
     }
     activeView = null;
     activeViewKey = nextKey;
-    activeView = mountAwardPreviewView(appEl, {
-      index: previewIdx,
-      onSelectIndex: (nextIdx) => {
-        window.location.hash = `#/animations/${nextIdx + 1}`;
-      }
-    });
+    mountLazyView(
+      'awards',
+      (mod) =>
+        mod.mountAwardPreviewView(appEl, {
+          index: previewIdx,
+          onSelectIndex: (nextIdx) => {
+            window.location.hash = `#/animations/${nextIdx + 1}`;
+          }
+        }),
+      nextKey
+    );
     return;
   }
 
@@ -169,7 +287,12 @@ function renderCurrentView(reason = 'update') {
     activeView.update(reason);
     return;
   }
+  if (nextKey === pendingViewKey && !langChanged) {
+    return;
+  }
 
+  renderSeq += 1;
+  pendingViewKey = '';
   if (activeView && typeof activeView.destroy === 'function') {
     activeView.destroy();
   }
@@ -177,37 +300,44 @@ function renderCurrentView(reason = 'update') {
   activeViewKey = nextKey;
 
   if (nextKey.startsWith('loading:')) {
-    clearNode(appEl);
-    appEl.appendChild(
-      el(
-        'section',
-        { className: 'panel panel--center loading-panel' },
-        el('div', { className: 'spinner', 'aria-hidden': 'true' }),
-        el('p', { className: 'loading-panel__text' }, t('app.joiningRoom', { code: state.roomCode }))
-      )
-    );
+    renderLoadingSpinner(t('app.joiningRoom', { code: state.roomCode }));
     return;
   }
 
   if (!state.room) {
-    stopHostController();
+    stopHostControllerSafe();
     activeView = mountLandingView(appEl, { onRoomError: handleRoomError });
     return;
   }
 
   const phase = state.room.phase;
   if (phase === 'lobby') {
-    activeView = mountLobbyView(appEl);
+    mountLazyView('lobby', (mod) => mod.mountLobbyView(appEl), nextKey, {
+      loadingText: t('app.joiningRoom', { code: state.roomCode }),
+      prefetchNext: ['answering']
+    });
   } else if (phase === 'answering') {
-    activeView = mountAnsweringView(appEl);
+    mountLazyView('answering', (mod) => mod.mountAnsweringView(appEl), nextKey, {
+      prefetchNext: ['guessing']
+    });
   } else if (phase === 'guessing') {
-    activeView = mountGuessingView(appEl);
+    mountLazyView('guessing', (mod) => mod.mountGuessingView(appEl), nextKey, {
+      prefetchNext: ['reveal']
+    });
   } else if (phase === 'reveal') {
-    activeView = mountRevealView(appEl);
+    mountLazyView('reveal', (mod) => mod.mountRevealView(appEl), nextKey, {
+      prefetchNext: ['awards', 'final']
+    });
   } else if (phase === 'awards') {
-    activeView = mountAwardsView(appEl);
+    mountLazyView('awards', (mod) => mod.mountAwardsView(appEl), nextKey, {
+      prefetchNext: ['final']
+    });
   } else if (phase === 'final') {
-    activeView = mountFinalView(appEl, { onRoomError: handleRoomError });
+    mountLazyView(
+      'final',
+      (mod) => mod.mountFinalView(appEl, { onRoomError: handleRoomError }),
+      nextKey
+    );
   } else {
     activeView = mountLandingView(appEl, { onRoomError: handleRoomError });
   }
@@ -301,6 +431,7 @@ async function bootstrap() {
     takeoverBtnEl.textContent = t('app.takingOver');
     playPop();
     try {
+      const { takeOverHost } = await loadFirebase();
       await takeOverHost(state.roomCode, state.uid);
       showToast(t('app.nowHost'), 'success');
     } catch (err) {
@@ -325,26 +456,49 @@ async function bootstrap() {
       return;
     }
 
-    try {
-      const user = await ensureSignedIn();
-      state.uid = user.uid;
-    } catch (err) {
-      renderFatalAuthError(err);
-      return;
-    }
-
     subscribeState((_state, reason) => {
-      syncHostController();
+      syncHostControllerSafe();
       renderCurrentView(reason);
     });
 
     // Periodic check for host takeover banner visibility.
     window.setInterval(updateTakeoverBanner, 1000);
 
-    const reconnected = await tryAutoReconnect(state.uid, handleRoomError);
-    if (!reconnected) {
-      renderCurrentView();
+    const { hashCode, savedCode } = getReconnectCandidate();
+    const shouldBlockForReconnect = Boolean(savedCode && (!hashCode || hashCode === savedCode));
+
+    if (shouldBlockForReconnect) {
+      // Returning player with an active saved room: restore auth + room directly.
+      try {
+        const user = await startBackgroundAuth();
+        const reconnected = await tryAutoReconnect(user.uid, handleRoomError);
+        if (!reconnected) {
+          renderCurrentView();
+          prefetchLobbyAssets();
+        }
+      } catch (err) {
+        renderFatalAuthError(err);
+      }
+      return;
     }
+
+    // Fresh visit or #CODE invite link: render landing immediately and warm up Firebase in parallel.
+    if (hashCode) {
+      state.prefillJoinCode = hashCode;
+    }
+    renderCurrentView();
+
+    startBackgroundAuth()
+      .then(async (user) => {
+        prefetchLobbyAssets();
+        if (hashCode && !state.roomCode && !state.landingSubmitting) {
+          await tryAutoReconnect(user.uid, handleRoomError);
+        }
+      })
+      .catch((err) => {
+        // Keep landing interactive; submitting the form retries sign-in and surfaces errors inline.
+        console.warn('Background Firebase warmup failed:', err);
+      });
   }
 
   window.addEventListener('hashchange', () => {
@@ -358,7 +512,7 @@ async function bootstrap() {
       initFirebaseFlow();
       return;
     }
-    if (!state.uid || state.roomCode) {
+    if (state.roomCode) {
       activeViewKey = '';
       renderCurrentView();
       return;
