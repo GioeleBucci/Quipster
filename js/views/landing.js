@@ -106,7 +106,7 @@ export function mountLandingView(container, { onRoomError }) {
 
   const languageGroup = el(
     'div',
-    { className: 'lang-field lang-field--landing' },
+    { className: `lang-field lang-field--landing ${mode === 'create' ? '' : 'hidden'}` },
     el('span', { className: 'field__label' }, t('landing.languageLabel')),
     createLanguageToggle({
       value: getActiveLanguage(),
@@ -130,6 +130,7 @@ export function mountLandingView(container, { onRoomError }) {
     tabJoin.classList.toggle('is-active', mode === 'join');
     tabJoin.setAttribute('aria-pressed', String(mode === 'join'));
     codeGroup.classList.toggle('hidden', mode !== 'join');
+    languageGroup.classList.toggle('hidden', mode !== 'create');
     submitBtn.textContent = mode === 'create' ? t('landing.createBtn') : t('landing.joinBtn');
     clearError();
     if (mode === 'join') codeInput.focus();
