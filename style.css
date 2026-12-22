@@ -290,7 +290,8 @@ body {
   overflow: visible;
 }
 
-.sound-svg__speaker {
+.sound-svg__speaker,
+.sound-svg__waves {
   transition: opacity 0.16s ease;
 }
 
@@ -303,6 +304,10 @@ body {
 
 .icon-btn--sound.is-muted .sound-svg__speaker {
   opacity: 0.72;
+}
+
+.icon-btn--sound.is-muted .sound-svg__waves {
+  opacity: 0.22;
 }
 
 .icon-btn--sound.is-muted .sound-svg__no {
@@ -898,11 +903,20 @@ body {
 
 .reveal-next-btn {
   min-height: 48px;
-  padding: 8px 18px;
+  padding: 8px 16px;
   border-radius: var(--radius-pill);
   font-family: var(--font-display);
   font-size: 1rem;
   letter-spacing: 0.04em;
+  gap: 6px;
+}
+
+.reveal-next-btn__arrow {
+  width: 22px;
+  height: 16px;
+  display: block;
+  flex-shrink: 0;
+  overflow: visible;
 }
 
 .phase-pill {
@@ -1475,6 +1489,7 @@ body {
    ========================================= */
 
 .scoreboard-list {
+  position: relative;
   list-style: none;
   margin: 0;
   padding: 0;
@@ -1484,6 +1499,8 @@ body {
 }
 
 .scoreboard-row {
+  position: relative;
+  z-index: 1;
   display: flex;
   align-items: center;
   gap: 12px;
@@ -1492,6 +1509,16 @@ body {
   border: var(--border);
   border-radius: var(--radius-md);
   box-shadow: 0 4px 0 var(--ink);
+}
+
+.scoreboard-row.is-climbing {
+  z-index: 3;
+  box-shadow: 0 8px 0 var(--ink), 0 0 22px rgba(255, 230, 64, 0.45);
+}
+
+.scoreboard-row.is-dropping {
+  z-index: 1;
+  opacity: 0.9;
 }
 
 .scoreboard-row .player-tag {

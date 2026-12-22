@@ -6,6 +6,7 @@ import {
 } from '../firebase.js';
 import { advanceRevealStep, endGameEarly } from '../host.js';
 import { t } from '../i18n.js';
+import { createArrowRightIcon } from '../icons.js';
 import { computeRevealState } from '../scoring.js';
 import { playFlip, playPoint, playPop, playRevealDrumroll } from '../sound.js';
 import { isHost, state } from '../state.js';
@@ -28,6 +29,8 @@ export function mountRevealView(container) {
   let lastRenderedIndex = -1;
   let flipTimer = null;
   let scoreTimer = null;
+  let reorderTimer = null;
+  let reorderCleanupTimer = null;
   let cancelDrumroll = null;
   let advancing = false;
 
@@ -54,6 +57,14 @@ export function mountRevealView(container) {
     if (scoreTimer !== null) {
       clearTimeout(scoreTimer);
       scoreTimer = null;
+    }
+    if (reorderTimer !== null) {
+      clearTimeout(reorderTimer);
+      reorderTimer = null;
+    }
+    if (reorderCleanupTimer !== null) {
+      clearTimeout(reorderCleanupTimer);
+      reorderCleanupTimer = null;
     }
     if (cancelDrumroll) {
       cancelDrumroll();
@@ -115,7 +126,8 @@ export function mountRevealView(container) {
           }
         }
       },
-      t('reveal.nextBtn')
+      el('span', {}, t('reveal.nextBtn')),
+      createArrowRightIcon('reveal-next-btn__arrow')
     );
 
     headerNextMount.appendChild(nextBtn);
@@ -151,6 +163,7 @@ export function mountRevealView(container) {
   }
 
   function renderScoreboardStep(scoring, noAnswersThisRound) {
+    clearStepTimers();
     const room = state.room;
     phasePill.textContent = t('reveal.scoreboardPill', { round: room.round, total: room.totalRounds });
 
@@ -168,10 +181,26 @@ export function mountRevealView(container) {
       );
     }
 
-    const ranked = rankPlayersByScore(state.players, room.scores);
+    const nextRanked = rankPlayersByScore(state.players, room.scores);
+    const prevScores = {};
+    for (const p of state.players) {
+      const earned = scoring.roundEarned.get(p.uid) || 0;
+      prevScores[p.uid] = Math.max(0, (room.scores?.[p.uid] ?? 0) - earned);
+    }
+    const prevRanked = rankPlayersByScore(state.players, prevScores);
+    const reducedMotion =
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const hasPositionChange =
+      room.round > 1 &&
+      !reducedMotion &&
+      nextRanked.some((entry, idx) => prevRanked[idx]?.player.uid !== entry.player.uid);
 
+    const initialList = hasPositionChange ? prevRanked : nextRanked;
+    const rowRefsByUid = new Map();
     const board = el('ol', { className: 'scoreboard-list' });
-    for (const { player: p, score, rank } of ranked) {
+
+    for (const { player: p, score, rank } of initialList) {
       const delta = scoring.roundEarned.get(p.uid) || 0;
       const speedBonus = scoring.speedBonusByUid.get(p.uid) || 0;
       const base = scoring.baseByUid.get(p.uid) ?? Math.max(0, delta - speedBonus);
@@ -195,18 +224,16 @@ export function mountRevealView(container) {
             : el('span', { className: 'delta-pill' }, `+${delta}`)
           : null;
 
+      const rankEl = el('span', { className: 'scoreboard-row__rank' }, `#${rank}`);
+      const scoreEl = el('span', { className: 'score-value' }, `${score}`);
       const row = el(
         'li',
         { className: `scoreboard-row ${rank === 1 ? 'is-leader' : ''} pop-in` },
-        el('span', { className: 'scoreboard-row__rank' }, `#${rank}`),
+        rankEl,
         createPlayerTag(p, { isMe: p.uid === state.uid, isHost: p.uid === room.host, size: 'md' }),
-        el(
-          'div',
-          { className: 'scoreboard-row__scores' },
-          deltaPill,
-          el('span', { className: 'score-value' }, `${score}`)
-        )
+        el('div', { className: 'scoreboard-row__scores' }, deltaPill, scoreEl)
       );
+      rowRefsByUid.set(p.uid, { row, rankEl, scoreEl });
       board.appendChild(row);
     }
 
@@ -220,6 +247,71 @@ export function mountRevealView(container) {
     );
 
     renderHostControls(true);
+
+    if (hasPositionChange) {
+      const prevIndexByUid = new Map(prevRanked.map((entry, idx) => [entry.player.uid, idx]));
+
+      reorderTimer = window.setTimeout(() => {
+        reorderTimer = null;
+        if (destroyed) return;
+
+        // FLIP: 1) Measure initial vertical positions before reordering.
+        const firstTops = new Map();
+        for (const [uid, refs] of rowRefsByUid.entries()) {
+          refs.row.classList.remove('pop-in');
+          firstTops.set(uid, refs.row.getBoundingClientRect().top);
+        }
+
+        // 2) Update ranks/scores and reorder rows in the DOM to new standings.
+        const moved = [];
+        nextRanked.forEach(({ player: p, score, rank }, nextIdx) => {
+          const refs = rowRefsByUid.get(p.uid);
+          if (!refs) return;
+          refs.rankEl.textContent = `#${rank}`;
+          refs.scoreEl.textContent = `${score}`;
+          refs.row.classList.toggle('is-leader', rank === 1);
+          board.appendChild(refs.row);
+        });
+
+        // 3) Measure final positions and invert with translateY.
+        nextRanked.forEach(({ player: p }, nextIdx) => {
+          const refs = rowRefsByUid.get(p.uid);
+          if (!refs) return;
+          const prevTop = firstTops.get(p.uid);
+          const nextTop = refs.row.getBoundingClientRect().top;
+          const dy = prevTop - nextTop;
+          if (Math.abs(dy) < 1) return;
+
+          const prevIdx = prevIndexByUid.get(p.uid) ?? nextIdx;
+          const directionClass = nextIdx < prevIdx ? 'is-climbing' : 'is-dropping';
+          refs.row.classList.add(directionClass);
+          refs.row.style.transition = 'none';
+          refs.row.style.transform = `translateY(${dy}px)`;
+          moved.push({ row: refs.row, directionClass });
+        });
+
+        if (moved.length === 0) return;
+
+        // Force layout so inverted transforms commit before starting transition.
+        board.getBoundingClientRect();
+
+        // 4) Play smooth slide into final positions.
+        for (const { row } of moved) {
+          row.style.transition = 'transform 0.68s cubic-bezier(0.22, 1, 0.36, 1)';
+          row.style.transform = 'translateY(0)';
+        }
+
+        reorderCleanupTimer = window.setTimeout(() => {
+          reorderCleanupTimer = null;
+          if (destroyed) return;
+          for (const { row, directionClass } of moved) {
+            row.style.transition = '';
+            row.style.transform = '';
+            row.classList.remove(directionClass);
+          }
+        }, 740);
+      }, 520);
+    }
   }
 
   function renderCardStep(revealIndex, scoring) {
@@ -313,16 +405,7 @@ export function mountRevealView(container) {
     const breakdownPanel = el(
       'div',
       { className: 'panel stack stack--sm reveal-breakdown is-hidden-until-flip' },
-      el(
-        'div',
-        { className: 'panel-header' },
-        el('h3', { className: 'section-title' }, t('reveal.whoNailed')),
-        el(
-          'span',
-          { className: 'count-pill' },
-          winnersSet.size === 0 ? t('reveal.nobody') : t('reveal.nRight', { n: winnersSet.size })
-        )
-      ),
+      el('h3', { className: 'section-title' }, t('reveal.whoNailed')),
       guessRows.length > 0
         ? el('ul', { className: 'guess-result-list' }, ...guessRows)
         : el('p', { className: 'muted-note' }, t('reveal.noGuesses'))

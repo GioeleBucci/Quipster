@@ -125,19 +125,34 @@ export function playFanfare() {
   vibrate([30, 40, 30, 40, 80]);
 }
 
-export function playDrumroll() {
-  // Subtle accelerating pulse over ~1.0s for the suspense beat before an award reveal.
-  const hits = [0, 0.22, 0.42, 0.6, 0.74, 0.86, 0.96, 1.04];
-  hits.forEach((delay, idx) => {
-    playTone({
-      freq: 150 + idx * 14,
-      endFreq: 110 + idx * 10,
-      duration: 0.06,
-      type: 'triangle',
-      gain: 0.055 + idx * 0.008,
-      delay
-    });
-  });
+export function playDrumroll(durationMs = 2050) {
+  // Accelerating suspense drumroll for Honorable Mentions award reveals.
+  const hitCount = 16;
+  const timers = [];
+  const startDelay = 140;
+  const span = Math.max(500, durationMs - startDelay);
+
+  for (let i = 0; i < hitCount; i++) {
+    const t = i / (hitCount - 1);
+    const progress = 1 - Math.pow(1 - t, 1.7);
+    const delayMs = Math.round(startDelay + progress * span);
+    const timerId = window.setTimeout(() => {
+      const pitch = 144 + t * 112 + (i % 2 === 0 ? 0 : 10);
+      playTone({
+        freq: pitch,
+        endFreq: pitch * 0.75,
+        duration: 0.058 - t * 0.014,
+        type: 'triangle',
+        gain: 0.05 + t * 0.065
+      });
+    }, delayMs);
+    timers.push(timerId);
+  }
+
+  return () => {
+    for (const id of timers) clearTimeout(id);
+    timers.length = 0;
+  };
 }
 
 /**

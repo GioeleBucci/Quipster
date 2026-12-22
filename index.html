@@ -13,7 +13,7 @@
   <link rel="preconnect" href="https://identitytoolkit.googleapis.com" crossorigin>
   <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Lilita+One&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=6">
+  <link rel="stylesheet" href="style.css?v=7">
   <link rel="modulepreload" href="js/constants.js">
   <link rel="modulepreload" href="js/i18n.js">
   <link rel="modulepreload" href="js/sound.js">
@@ -65,18 +65,19 @@
       <button id="sound-toggle" type="button" class="icon-btn icon-btn--sound" aria-label="Disattiva effetti sonori" aria-pressed="false" title="Attiva/disattiva effetti sonori">
         <svg id="sound-icon" class="sound-svg" viewBox="0 0 40 40" aria-hidden="true" focusable="false">
           <g class="sound-svg__speaker">
-            <path d="M 7 15.5 H 13 L 21.5 9.5 V 30.5 L 13 24.5 H 7 A 2 2 0 0 1 5 22.5 V 17.5 A 2 2 0 0 1 7 15.5 Z" fill="#e6f0ff" stroke="#120829" stroke-width="3.2" stroke-linejoin="round"/>
-            <path d="M 13 15.5 L 21.5 9.5 V 30.5 L 13 24.5 Z" fill="#34e5ff" stroke="#120829" stroke-width="3.2" stroke-linejoin="round"/>
-            <path d="M 26 14.5 C 29 17.5 29 22.5 26 25.5" fill="none" stroke="#120829" stroke-width="5.2" stroke-linecap="round"/>
-            <path d="M 26 14.5 C 29 17.5 29 22.5 26 25.5" fill="none" stroke="#ffe640" stroke-width="2.6" stroke-linecap="round"/>
-            <path d="M 30 10.5 C 35 15.5 35 24.5 30 29.5" fill="none" stroke="#120829" stroke-width="5.2" stroke-linecap="round"/>
-            <path d="M 30 10.5 C 35 15.5 35 24.5 30 29.5" fill="none" stroke="#ffe640" stroke-width="2.6" stroke-linecap="round"/>
+            <path d="M 6.5 14.5 H 12.8 L 22.8 7.5 C 23.8 6.8 25 7.5 25 8.8 V 31.2 C 25 32.5 23.8 33.2 22.8 32.5 L 12.8 25.5 H 6.5 A 2.5 2.5 0 0 1 4 23 V 17 A 2.5 2.5 0 0 1 6.5 14.5 Z" fill="#fff9eb" stroke="#120829" stroke-width="2.8" stroke-linejoin="round"/>
+            <path d="M 13.5 23.2 L 23.5 29.8 V 31.1 C 23.5 31.8 22.8 32 22.2 31.6 L 12.8 25.1 H 6.5 C 5.8 25.1 5.4 24.5 5.4 23.8 V 22.4 H 12.5 Z" fill="#cfe0ff"/>
+            <line x1="12.8" y1="15.4" x2="12.8" y2="24.6" stroke="#120829" stroke-width="2.4" stroke-linecap="round"/>
+          </g>
+          <g class="sound-svg__waves">
+            <path d="M 28.5 15.2 C 30.8 17.8 30.8 22.2 28.5 24.8" fill="none" stroke="#34e5ff" stroke-width="3" stroke-linecap="round"/>
+            <path d="M 32.4 11.4 C 36.2 16 36.2 24 32.4 28.6" fill="none" stroke="#34e5ff" stroke-width="3" stroke-linecap="round"/>
           </g>
           <g class="sound-svg__no">
-            <circle cx="20" cy="20" r="14.5" fill="none" stroke="#120829" stroke-width="6.4"/>
-            <line x1="9.8" y1="9.8" x2="30.2" y2="30.2" stroke="#120829" stroke-width="6.4" stroke-linecap="round"/>
-            <circle cx="20" cy="20" r="14.5" fill="none" stroke="#ff445a" stroke-width="3.4"/>
-            <line x1="9.8" y1="9.8" x2="30.2" y2="30.2" stroke="#ff445a" stroke-width="3.4" stroke-linecap="round"/>
+            <circle cx="20" cy="20" r="15" fill="none" stroke="#120829" stroke-width="6"/>
+            <line x1="9.4" y1="9.4" x2="30.6" y2="30.6" stroke="#120829" stroke-width="6" stroke-linecap="round"/>
+            <circle cx="20" cy="20" r="15" fill="none" stroke="#ff445a" stroke-width="3.3"/>
+            <line x1="9.4" y1="9.4" x2="30.6" y2="30.6" stroke="#ff445a" stroke-width="3.3" stroke-linecap="round"/>
           </g>
         </svg>
       </button>

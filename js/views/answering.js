@@ -270,10 +270,6 @@ export function mountAnsweringView(container) {
   tick();
   const intervalId = window.setInterval(tick, 250);
 
-  if (!state.roundData.myAnswerSubmitted) {
-    textarea.focus();
-  }
-
   return {
     update() {
       if (state.room) {

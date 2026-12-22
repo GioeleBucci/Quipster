@@ -2,7 +2,7 @@ export const POINTS_PER_CORRECT_GUESS = 100;
 export const MAX_SPEED_BONUS_PER_MATCH = 30;
 export const SCORE_ROUNDING_UNIT = 10;
 
-export const AWARD_REVEAL_DELAY_MS = 1200;
+export const AWARD_REVEAL_DELAY_MS = 2200;
 export const AWARD_IDS = [
   'speed_demon',
   'master_of_mystery',

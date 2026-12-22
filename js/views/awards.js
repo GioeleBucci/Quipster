@@ -8,6 +8,7 @@ import {
 } from '../constants.js';
 import { advanceAwardStep } from '../host.js';
 import { t } from '../i18n.js';
+import { createArrowRightIcon } from '../icons.js';
 import { playAwardReveal, playDrumroll, playPop } from '../sound.js';
 import { isHost, state } from '../state.js';
 import { clearNode, el, showToast } from '../ui.js';
@@ -807,7 +808,7 @@ function renderAwardSlide({
 
   mountNode.appendChild(slide);
 
-  playDrumroll();
+  const cancelDrumroll = playDrumroll(Math.max(600, AWARD_REVEAL_DELAY_MS - 140));
   const revealTimer = window.setTimeout(() => {
     slide.classList.add('is-revealed');
     backdrop.classList.add('is-revealed');
@@ -817,6 +818,7 @@ function renderAwardSlide({
 
   return () => {
     clearTimeout(revealTimer);
+    if (typeof cancelDrumroll === 'function') cancelDrumroll();
   };
 }
 
@@ -874,7 +876,8 @@ export function mountAwardsView(container) {
           }
         }
       },
-      t('reveal.nextBtn')
+      el('span', {}, t('reveal.nextBtn')),
+      createArrowRightIcon('reveal-next-btn__arrow')
     );
 
     headerNextMount.appendChild(nextBtn);
@@ -1016,7 +1019,8 @@ export function mountAwardPreviewView(container, { index, onSelectIndex }) {
         if (typeof onSelectIndex === 'function') onSelectIndex(nextIdx);
       }
     },
-    t('reveal.nextBtn')
+    el('span', {}, t('reveal.nextBtn')),
+    createArrowRightIcon('reveal-next-btn__arrow')
   );
 
   const stageMount = el('div', { className: 'award-stage-mount' });
