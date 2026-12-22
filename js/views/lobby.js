@@ -1,7 +1,7 @@
 import { createAvatarSvg } from '../avatars.js';
 import {
+  ACTIVE_AVATARS,
   ANSWER_TIME_OPTIONS,
-  AVATARS,
   DEFAULT_ANSWER_TIME,
   DEFAULT_GUESS_TIME,
   GUESS_TIME_OPTIONS,
@@ -12,12 +12,11 @@ import {
 } from '../constants.js';
 import { updatePlayerAvatar } from '../firebase.js';
 import { startGame, updateHostSettings } from '../host.js';
-import { getLanguageMeta, normalizeLanguage, t } from '../i18n.js';
+import { t } from '../i18n.js';
 import { playJoin, playPop } from '../sound.js';
 import { getMe, isHost, leaveRoomLocal, savePlayerProfile, state } from '../state.js';
 import {
   clearNode,
-  createLanguageToggle,
   createPlayerTag,
   el,
   showQrModal,
@@ -191,7 +190,7 @@ export function mountLobbyView(container) {
     if (!iMustYield) return;
 
     const taken = new Set(state.players.map((p) => p.avatar));
-    const freeAvatar = AVATARS.find((av) => !taken.has(av.id));
+    const freeAvatar = ACTIVE_AVATARS.find((av) => !taken.has(av.id));
     if (!freeAvatar) return;
 
     selectAvatar(freeAvatar.id, { silent: true });
@@ -228,7 +227,7 @@ export function mountLobbyView(container) {
       }
     }
 
-    for (const av of AVATARS) {
+    for (const av of ACTIVE_AVATARS) {
       const owner = takenByOther.get(av.id) || null;
       const isMine = av.id === myAvatar;
       const isTaken = Boolean(owner);
@@ -273,8 +272,6 @@ export function mountLobbyView(container) {
     const totalRounds = room.totalRounds || 5;
     const answerTime = room.settings?.answerTime || DEFAULT_ANSWER_TIME;
     const guessTime = room.settings?.guessTime || DEFAULT_GUESS_TIME;
-    const langCode = normalizeLanguage(room.settings?.language);
-    const langMeta = getLanguageMeta(langCode);
 
     if (!hostFlag) {
       settingsMount.appendChild(
@@ -287,8 +284,7 @@ export function mountLobbyView(container) {
             { className: 'settings-summary' },
             el('span', { className: 'summary-chip' }, t('lobby.summaryRounds', { n: totalRounds })),
             el('span', { className: 'summary-chip' }, t('lobby.summaryAnswer', { s: answerTime })),
-            el('span', { className: 'summary-chip' }, t('lobby.summaryGuess', { s: guessTime })),
-            el('span', { className: 'summary-chip' }, `${langMeta.flag} ${langMeta.label}`)
+            el('span', { className: 'summary-chip' }, t('lobby.summaryGuess', { s: guessTime }))
           )
         )
       );
@@ -332,20 +328,6 @@ export function mountLobbyView(container) {
       guessSelect.appendChild(el('option', { value: sec, selected: sec === guessTime }, `${sec}s`));
     }
 
-    const langControl = el(
-      'div',
-      { className: 'lang-field' },
-      el('span', { className: 'field__label' }, t('lobby.language')),
-      createLanguageToggle({
-        value: langCode,
-        ariaLabel: t('landing.languageAria'),
-        onChange: (nextLang) => {
-          playPop();
-          updateHostSettings({ language: nextLang }).catch(console.error);
-        }
-      })
-    );
-
     const playerCount = state.players.length;
     const canStart = playerCount >= MIN_PLAYERS && !starting;
     startBtn.disabled = !canStart;
@@ -372,8 +354,7 @@ export function mountLobbyView(container) {
           el('div', { className: 'field' }, el('label', { className: 'field__label', for: 'setting-guess-time' }, t('lobby.guessTime')), guessSelect)
         ),
         startStatus,
-        startBtn,
-        langControl
+        startBtn
       )
     );
   }

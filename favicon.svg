@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <!-- Square deep-purple app icon badge -->
+  <rect x="0" y="0" width="128" height="128" rx="26" fill="#140628"/>
+
+  <!-- Four golden burst wedges -->
+  <path d="M 16 49 L 27 54 L 25 58 L 13 55 Z" fill="#ffca14" stroke="#ffca14" stroke-width="2" stroke-linejoin="round"/>
+  <path d="M 10 62 L 24 62 L 24 65 L 11 70 Z" fill="#ffc20e" stroke="#ffc20e" stroke-width="2" stroke-linejoin="round"/>
+  <path d="M 96 25 L 105 28 L 98 40 L 93 37 Z" fill="#ffca14" stroke="#ffca14" stroke-width="2" stroke-linejoin="round"/>
+  <path d="M 111 35 L 116 43 L 103 46 L 100 42 Z" fill="#ffb80a" stroke="#ffb80a" stroke-width="2" stroke-linejoin="round"/>
+
+  <!-- Electric-purple sticker aura (crown + Q) -->
+  <path d="M 38 49 L 30 31 L 44 36 L 50 21 L 60 31 L 70 19 L 74 37 C 62 39 49 43 38 49 Z" fill="#5212b0" stroke="#5212b0" stroke-width="13" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="29" cy="29" r="9.8" fill="#5212b0"/>
+  <circle cx="49.5" cy="20" r="10.2" fill="#5212b0"/>
+  <circle cx="71" cy="18.5" r="9.8" fill="#5212b0"/>
+  <path d="M 40 53 C 49 42 72 37 85 44 C 98 51 102 68 96 82 C 94 86 92 89 90 91 L 100 99 C 101 100 101 102 99 103 L 90 110 C 89 111 87 111 86 110 L 75 101 C 62 106 44 106 35 95 C 27 84 29 64 40 53 Z" fill="#8216ff" stroke="#8216ff" stroke-width="13" stroke-linejoin="round" stroke-linecap="round"/>
+
+  <!-- Dark ink inner separator -->
+  <path d="M 38 49 L 30 31 L 44 36 L 50 21 L 60 31 L 70 19 L 74 37 C 62 39 49 43 38 49 Z" fill="#140628" stroke="#140628" stroke-width="6" stroke-linejoin="round"/>
+  <circle cx="29" cy="29" r="6.8" fill="#140628"/>
+  <circle cx="49.5" cy="20" r="7.2" fill="#140628"/>
+  <circle cx="71" cy="18.5" r="6.8" fill="#140628"/>
+  <path d="M 40 53 C 49 42 72 37 85 44 C 98 51 102 68 96 82 C 94 86 92 89 90 91 L 100 99 C 101 100 101 102 99 103 L 90 110 C 89 111 87 111 86 110 L 75 101 C 62 106 44 106 35 95 C 27 84 29 64 40 53 Z" fill="#140628" stroke="#140628" stroke-width="6" stroke-linejoin="round"/>
+
+  <!-- Warm cream chunky Q -->
+  <path d="M 40 53 C 49 42 72 37 85 44 C 98 51 102 68 96 82 C 94 86 92 89 90 91 L 100 99 C 101 100 101 102 99 103 L 90 110 C 89 111 87 111 86 110 L 75 101 C 62 106 44 106 35 95 C 27 84 29 64 40 53 Z" fill="#fff5e1"/>
+
+  <!-- Warm peach-tan 3D bottom-right shading inside Q -->
+  <path d="M 95 62 C 100 72 98 83 90 91 L 100 99 C 101 100 101 102 99 103 L 90 110 C 89 111 87 111 86 110 L 75 101 C 62 106 46 106 38 97 C 48 102 65 101 77 95 L 88 104 L 95 99 L 84 90 C 92 83 95 73 95 62 Z" fill="#f3c194"/>
+
+  <!-- Crisp top-left light highlight on Q -->
+  <path d="M 40 58 C 48 48 66 43 79 46" fill="none" stroke="#ffffff" stroke-width="3.2" stroke-linecap="round" opacity="0.85"/>
+
+  <!-- Q inner dark cutout (with diagonal inner tail notch) -->
+  <path d="M 53 58 C 59 55 68 54 73 57 C 76 59 77 69 76 77 L 70 73 C 68 71.5 66 71.5 64 73 L 58 77.5 C 57 78.5 57 80 58 81 L 64.5 87 C 59.5 88.5 54 88.5 51 86.5 C 49 83.5 49 64 53 58 Z" fill="#140628"/>
+
+  <!-- Golden 3-point cartoon crown -->
+  <path d="M 38 49 L 30 31 L 44 36 L 50 21 L 60 31 L 70 19 L 74 37 C 62 39 49 43 38 49 Z" fill="#ffd01a" stroke="#140628" stroke-width="2.4" stroke-linejoin="round"/>
+  <!-- Crown right-side warm gold shading -->
+  <path d="M 60 31 L 70 19 L 74 37 L 58 37.5 Z" fill="#ffad0a"/>
+  <!-- Crown lower amber band -->
+  <path d="M 38.5 47.5 C 49.5 42 61.5 38.5 73.5 36.2 L 72.5 32.2 C 60.5 34.8 48.5 38.2 36.8 43.5 Z" fill="#ff8400"/>
+  <!-- Crown top-left specular edge -->
+  <path d="M 32 32.5 L 43.5 36.5 L 49.5 23.5" fill="none" stroke="#fff494" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- Crown spherical tips -->
+  <circle cx="29" cy="29" r="4.8" fill="#ffc914" stroke="#140628" stroke-width="2.2"/>
+  <circle cx="27.7" cy="27.5" r="1.5" fill="#fff59c"/>
+
+  <circle cx="49.5" cy="20" r="5.1" fill="#ffc914" stroke="#140628" stroke-width="2.2"/>
+  <circle cx="48.1" cy="18.4" r="1.6" fill="#fff59c"/>
+
+  <circle cx="71" cy="18.5" r="4.8" fill="#ffc914" stroke="#140628" stroke-width="2.2"/>
+  <circle cx="69.7" cy="17" r="1.5" fill="#fff59c"/>
+</svg>

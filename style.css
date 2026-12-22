@@ -202,16 +202,20 @@ body {
   display: inline-grid;
   place-items: center;
   flex-shrink: 0;
-  width: 38px;
-  height: 38px;
-  background: var(--yellow);
-  color: var(--ink);
-  font-family: var(--font-display);
-  font-size: 1.2rem;
-  border: var(--border);
-  border-radius: 12px;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  overflow: hidden;
+  background: #120624;
+  border: 2.5px solid var(--ink);
+  border-radius: 11px;
   box-shadow: 0 3px 0 var(--ink);
-  transform: rotate(-6deg);
+}
+
+.brand__logo {
+  width: 100%;
+  height: 100%;
+  display: block;
 }
 
 .brand__text {
@@ -541,7 +545,7 @@ body {
 
 .avatar-grid {
   display: grid;
-  grid-template-columns: repeat(6, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   gap: 10px;
 }
 
@@ -1747,12 +1751,12 @@ body {
     gap: 8px;
   }
   .brand__badge {
-    width: 34px;
-    height: 34px;
-    font-size: 1.05rem;
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
   }
   .brand__text {
-    font-size: 0.92rem;
+    font-size: 1rem;
   }
   .room-pill {
     padding: 6px 10px;
@@ -1762,9 +1766,6 @@ body {
 }
 
 @media (max-width: 420px) {
-  .avatar-grid {
-    grid-template-columns: repeat(4, 1fr);
-  }
   .settings-grid {
     grid-template-columns: 1fr;
   }

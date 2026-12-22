@@ -26,7 +26,7 @@ export function mountLandingView(container, { onRoomError }) {
   clearNode(container);
 
   const saved = loadSavedProfile();
-  let mode = state.prefillJoinCode ? 'join' : 'create';
+  let mode = state.prefillJoinCode ? 'join' : (state.landingMode || 'create');
   let busy = false;
 
   const errorBox = el('div', { className: 'inline-error hidden', role: 'alert' });
@@ -51,12 +51,13 @@ export function mountLandingView(container, { onRoomError }) {
     autocomplete: 'off',
     autocapitalize: 'characters',
     spellcheck: 'false',
-    value: state.prefillJoinCode || ''
+    value: state.prefillJoinCode || state.draftJoinCode || ''
   });
 
   codeInput.addEventListener('input', () => {
     const clean = normalizeRoomCode(codeInput.value);
     if (codeInput.value !== clean) codeInput.value = clean;
+    state.draftJoinCode = clean;
     clearError();
   });
 
@@ -105,7 +106,7 @@ export function mountLandingView(container, { onRoomError }) {
 
   const languageGroup = el(
     'div',
-    { className: `lang-field lang-field--landing ${mode === 'create' ? '' : 'hidden'}` },
+    { className: 'lang-field lang-field--landing' },
     el('span', { className: 'field__label' }, t('landing.languageLabel')),
     createLanguageToggle({
       value: getActiveLanguage(),
@@ -113,6 +114,8 @@ export function mountLandingView(container, { onRoomError }) {
       onChange: (lang) => {
         playPop();
         state.draftName = nameInput.value;
+        state.draftJoinCode = codeInput.value;
+        state.landingMode = mode;
         setPreferredLanguage(lang);
       }
     })
@@ -120,13 +123,13 @@ export function mountLandingView(container, { onRoomError }) {
 
   function setMode(nextMode) {
     mode = nextMode;
+    state.landingMode = mode;
     playPop();
     tabCreate.classList.toggle('is-active', mode === 'create');
     tabCreate.setAttribute('aria-pressed', String(mode === 'create'));
     tabJoin.classList.toggle('is-active', mode === 'join');
     tabJoin.setAttribute('aria-pressed', String(mode === 'join'));
     codeGroup.classList.toggle('hidden', mode !== 'join');
-    languageGroup.classList.toggle('hidden', mode !== 'create');
     submitBtn.textContent = mode === 'create' ? t('landing.createBtn') : t('landing.joinBtn');
     clearError();
     if (mode === 'join') codeInput.focus();
@@ -190,6 +193,8 @@ export function mountLandingView(container, { onRoomError }) {
               }
             });
             state.prefillJoinCode = '';
+            state.draftJoinCode = '';
+            state.landingMode = '';
             playJoin();
             enterRoom(code, onRoomError);
           } else {
@@ -201,6 +206,8 @@ export function mountLandingView(container, { onRoomError }) {
               avatar: initialAvatar
             });
             state.prefillJoinCode = '';
+            state.draftJoinCode = '';
+            state.landingMode = '';
             playJoin();
             if (result.rejoined) {
               showToast(t('landing.welcomeBack', { code: result.code }), 'success');
@@ -223,7 +230,6 @@ export function mountLandingView(container, { onRoomError }) {
       el('label', { className: 'field__label', for: 'player-name-input' }, t('landing.nameLabel')),
       nameInput
     ),
-    el('p', { className: 'muted-note' }, t('landing.avatarHint')),
     errorBox,
     submitBtn,
     languageGroup
@@ -236,8 +242,7 @@ export function mountLandingView(container, { onRoomError }) {
       'div',
       { className: 'hero-title' },
       el('div', { className: 'hero-eyebrow' }, t('landing.eyebrow')),
-      el('h1', { className: 'display-title' }, t('app.brand')),
-      el('p', { className: 'hero-subtitle' }, t('landing.subtitle'))
+      el('h1', { className: 'display-title' }, t('app.brand'))
     ),
     el('div', { className: 'panel' }, form)
   );

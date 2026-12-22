@@ -49,6 +49,12 @@ export const AVATARS = [
   { id: 11, label: 'Starble',    color: '#ffd93d', text: '#160b2e' }
 ];
 
+// Active avatars shown in the lobby picker (sized for 3–8 players).
+// All 12 avatar definitions remain in AVATARS & js/avatars.js so they can be
+// swapped in or expanded later if MAX_PLAYERS increases.
+export const ACTIVE_AVATAR_IDS = [0, 1, 2, 3, 4, 5, 6, 7];
+export const ACTIVE_AVATARS = ACTIVE_AVATAR_IDS.map((id) => AVATARS[id]);
+
 export function getAvatar(index) {
   const safeIdx = Number.isInteger(index) && index >= 0 && index < AVATARS.length ? index : 0;
   return AVATARS[safeIdx];

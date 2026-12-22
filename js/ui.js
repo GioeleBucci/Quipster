@@ -266,3 +266,25 @@ export function sanitizeAnswerText(raw) {
     .trim()
     .slice(0, 140);
 }
+
+/**
+ * Sort players by descending score (tie-broken alphabetically) and assign
+ * standard competition ranks (1, 1, 3, ...) so tied scores share the same rank.
+ */
+export function rankPlayersByScore(players, scores = {}) {
+  const sorted = [...players].sort((a, b) => {
+    const sa = scores?.[a.uid] ?? 0;
+    const sb = scores?.[b.uid] ?? 0;
+    return sb - sa || a.name.localeCompare(b.name);
+  });
+
+  let prevScore = null;
+  let prevRank = 0;
+  return sorted.map((player, idx) => {
+    const score = scores?.[player.uid] ?? 0;
+    const rank = idx > 0 && score === prevScore ? prevRank : idx + 1;
+    prevScore = score;
+    prevRank = rank;
+    return { player, score, rank };
+  });
+}

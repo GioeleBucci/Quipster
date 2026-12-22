@@ -15,6 +15,7 @@ import {
   createPlayerTag,
   createTimerBar,
   el,
+  rankPlayersByScore,
   showConfirmModal,
   showToast
 } from '../ui.js';
@@ -200,20 +201,15 @@ export function mountRevealView(container) {
       );
     }
 
-    const sorted = [...state.players].sort((a, b) => {
-      const sa = room.scores?.[a.uid] ?? 0;
-      const sb = room.scores?.[b.uid] ?? 0;
-      return sb - sa || a.name.localeCompare(b.name);
-    });
+    const ranked = rankPlayersByScore(state.players, room.scores);
 
     const board = el('ol', { className: 'scoreboard-list' });
-    sorted.forEach((p, idx) => {
-      const score = room.scores?.[p.uid] ?? 0;
+    for (const { player: p, score, rank } of ranked) {
       const delta = scoring.roundEarned.get(p.uid) || 0;
       const row = el(
         'li',
-        { className: `scoreboard-row ${idx === 0 ? 'is-leader' : ''} pop-in` },
-        el('span', { className: 'scoreboard-row__rank' }, `#${idx + 1}`),
+        { className: `scoreboard-row ${rank === 1 ? 'is-leader' : ''} pop-in` },
+        el('span', { className: 'scoreboard-row__rank' }, `#${rank}`),
         createPlayerTag(p, { isMe: p.uid === state.uid, isHost: p.uid === room.host, size: 'md' }),
         el(
           'div',
@@ -223,7 +219,7 @@ export function mountRevealView(container) {
         )
       );
       board.appendChild(row);
-    });
+    }
 
     stageMount.appendChild(
       el(

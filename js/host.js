@@ -1,4 +1,5 @@
 import {
+  ACTIVE_AVATAR_IDS,
   DEFAULT_ANSWER_TIME,
   DEFAULT_GUESS_TIME,
   DEFAULT_LANGUAGE,
@@ -550,7 +551,7 @@ export async function playAgainAsHost(onRoomError) {
   const newCode = await createRoom({
     hostUid: state.uid,
     playerName: me.name || t('player.hostFallback'),
-    avatar: Number.isInteger(me.avatar) ? me.avatar : 0,
+    avatar: ACTIVE_AVATAR_IDS.includes(me.avatar) ? me.avatar : ACTIVE_AVATAR_IDS[0],
     totalRounds: oldRoom.totalRounds,
     settings: {
       answerTime: oldRoom.settings?.answerTime ?? DEFAULT_ANSWER_TIME,

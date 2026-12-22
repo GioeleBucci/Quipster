@@ -1,4 +1,4 @@
-import { DEFAULT_LANGUAGE, STORAGE_KEYS } from './constants.js';
+import { ACTIVE_AVATAR_IDS, DEFAULT_LANGUAGE, STORAGE_KEYS } from './constants.js';
 import {
   getOwnPlayerDoc,
   joinRoom,
@@ -124,9 +124,9 @@ export function savePlayerProfile(name, avatar) {
 export function loadSavedProfile() {
   const name = localStorage.getItem(STORAGE_KEYS.PLAYER_NAME) || '';
   const rawAvatar = Number.parseInt(localStorage.getItem(STORAGE_KEYS.PLAYER_AVATAR) || '', 10);
-  const avatar = Number.isInteger(rawAvatar) && rawAvatar >= 0 && rawAvatar < 12
+  const avatar = ACTIVE_AVATAR_IDS.includes(rawAvatar)
     ? rawAvatar
-    : Math.floor(Math.random() * 12);
+    : ACTIVE_AVATAR_IDS[Math.floor(Math.random() * ACTIVE_AVATAR_IDS.length)];
   return { name, avatar };
 }
 
@@ -254,7 +254,7 @@ export async function followNextRoom(nextCode, onRoomError) {
 
   const me = getMe() || loadSavedProfile();
   const name = me.name || t('player.playerFallback');
-  const avatar = Number.isInteger(me.avatar) ? me.avatar : 0;
+  const avatar = ACTIVE_AVATAR_IDS.includes(me.avatar) ? me.avatar : ACTIVE_AVATAR_IDS[0];
 
   try {
     await joinRoom({

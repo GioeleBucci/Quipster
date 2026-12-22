@@ -1,4 +1,4 @@
-# WHO WROTE THAT?!
+# Quipster!
 
 A mobile-first party guessing game built with **vanilla HTML/CSS/ES modules** and **Firebase (free Spark plan)**, ready to host statically on **GitHub Pages** with zero build step.
 
@@ -82,7 +82,7 @@ You can also paste `firestore.rules` into the **Rules Playground** in the Fireba
 
 ## Deploying to GitHub Pages
 
-This repo includes a GitHub Actions workflow ([`.github/workflows/deploy-pages.yml`](.github/workflows/deploy-pages.yml)) that deploys only the static site files (`index.html`, `style.css`, `firebase-config.js`, `prompts.json`, and `js/`) on every push to `main`.
+This repo includes a GitHub Actions workflow ([`.github/workflows/deploy-pages.yml`](.github/workflows/deploy-pages.yml)) that deploys only the static site files (`index.html`, `style.css`, `favicon.svg`, `firebase-config.js`, `prompts*.json`, and `js/`) on every push to `main`.
 
 1. Push this repository (including your filled-in `firebase-config.js`) to GitHub on `main`.
 2. Open your repository's **Settings → Pages**.
