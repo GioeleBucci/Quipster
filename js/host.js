@@ -4,9 +4,7 @@ import {
   DEFAULT_GUESS_TIME,
   DEFAULT_LANGUAGE,
   MIN_PLAYERS,
-  POINTS_PER_CORRECT_GUESS,
-  REVEAL_CARD_DURATION,
-  SCOREBOARD_DURATION
+  POINTS_PER_CORRECT_GUESS
 } from './constants.js';
 import {
   createRoom,
@@ -106,7 +104,7 @@ function scheduleDeadlineCheck(room) {
     deadlineTimer = null;
   }
   if (!room || !isHost()) return;
-  if (!['answering', 'guessing', 'reveal'].includes(room.phase)) return;
+  if (!['answering', 'guessing'].includes(room.phase)) return;
 
   const endsAtMs = timestampToMillis(room.phaseEndsAt);
   if (endsAtMs === null) return;
@@ -120,8 +118,6 @@ function scheduleDeadlineCheck(room) {
       advanceFromAnswering().catch(console.error);
     } else if (current.phase === 'guessing') {
       advanceFromGuessing().catch(console.error);
-    } else if (current.phase === 'reveal') {
-      advanceRevealStep().catch(console.error);
     }
   }, delay);
 }
@@ -275,12 +271,7 @@ export function syncHostController() {
   }
 
   if (room.phase === 'reveal') {
-    const key = `${code}:reveal:${room.round}:${room.revealIndex}`;
-    if (activeKey !== key) {
-      clearHostSubscriptions();
-      activeKey = key;
-    }
-    scheduleDeadlineCheck(room);
+    if (activeKey) clearHostSubscriptions();
     return;
   }
 
@@ -360,8 +351,8 @@ export async function advanceFromAnswering() {
           order: [],
           revealIndex: 0,
           submittedCount: 0,
-          phaseDuration: SCOREBOARD_DURATION,
-          phaseEndsAt: timestampAfterSeconds(SCOREBOARD_DURATION)
+          phaseDuration: 0,
+          phaseEndsAt: null
         };
       }
 
@@ -445,14 +436,13 @@ export async function advanceFromGuessing() {
         nextScores[uid] = (nextScores[uid] || 0) + pts;
       }
 
-      const duration = (room.order || []).length > 0 ? REVEAL_CARD_DURATION : SCOREBOARD_DURATION;
       return {
         phase: 'reveal',
         revealIndex: 0,
         submittedCount: 0,
         scores: nextScores,
-        phaseDuration: duration,
-        phaseEndsAt: timestampAfterSeconds(duration)
+        phaseDuration: 0,
+        phaseEndsAt: null
       };
     });
   });
@@ -485,8 +475,8 @@ export async function advanceRevealStep() {
       if (currentIdx < totalCards - 1) {
         return {
           revealIndex: currentIdx + 1,
-          phaseDuration: REVEAL_CARD_DURATION,
-          phaseEndsAt: timestampAfterSeconds(REVEAL_CARD_DURATION)
+          phaseDuration: 0,
+          phaseEndsAt: null
         };
       }
 
@@ -494,8 +484,8 @@ export async function advanceRevealStep() {
       if (totalCards > 0 && currentIdx === totalCards - 1 && !isLastRound) {
         return {
           revealIndex: totalCards,
-          phaseDuration: SCOREBOARD_DURATION,
-          phaseEndsAt: timestampAfterSeconds(SCOREBOARD_DURATION)
+          phaseDuration: 0,
+          phaseEndsAt: null
         };
       }
 

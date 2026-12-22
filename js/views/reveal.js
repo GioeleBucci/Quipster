@@ -2,8 +2,7 @@ import { getAvatar, POINTS_PER_CORRECT_GUESS } from '../constants.js';
 import {
   fetchRoundAnswers,
   fetchRoundAuthors,
-  fetchRoundGuesses,
-  timestampToMillis
+  fetchRoundGuesses
 } from '../firebase.js';
 import { advanceRevealStep, endGameEarly } from '../host.js';
 import { t } from '../i18n.js';
@@ -13,7 +12,6 @@ import {
   clearNode,
   createAvatarBadge,
   createPlayerTag,
-  createTimerBar,
   el,
   rankPlayersByScore,
   showConfirmModal,
@@ -30,15 +28,15 @@ export function mountRevealView(container) {
   let scoreTimer = null;
   let advancing = false;
 
-  const timer = createTimerBar();
   const phasePill = el('span', { className: 'phase-pill' }, t('reveal.pill', { round }));
+  const headerNextMount = el('div', { className: 'phase-header__action' });
   const stageMount = el('div', { className: 'stack stack--md' });
   const hostControlsMount = el('div', { className: 'host-controls' });
 
   const root = el(
     'section',
     { className: 'view-enter stack stack--md' },
-    el('div', { className: 'phase-header' }, phasePill, timer.node),
+    el('div', { className: 'phase-header phase-header--row' }, phasePill, headerNextMount),
     stageMount,
     hostControlsMount
   );
@@ -113,6 +111,7 @@ export function mountRevealView(container) {
   }
 
   function renderHostControls(isScoreboardStep) {
+    clearNode(headerNextMount);
     clearNode(hostControlsMount);
     if (!isHost() || !state.room) return;
 
@@ -121,20 +120,22 @@ export function mountRevealView(container) {
     const isLastRound = room.round >= room.totalRounds;
     const isLastCard = room.revealIndex >= totalCards - 1;
 
-    let nextLabel = t('reveal.nextAnswer');
+    let nextDescription = t('reveal.nextAnswer');
     if (isScoreboardStep) {
-      nextLabel = isLastRound
+      nextDescription = isLastRound
         ? t('reveal.finalPodium')
         : t('reveal.startNextRound', { round: room.round + 1 });
     } else if (isLastCard) {
-      nextLabel = isLastRound ? t('reveal.finalPodium') : t('reveal.roundScoreboard');
+      nextDescription = isLastRound ? t('reveal.finalPodium') : t('reveal.roundScoreboard');
     }
 
     const nextBtn = el(
       'button',
       {
         type: 'button',
-        className: 'btn btn--yellow btn--md',
+        className: 'btn btn--yellow btn--sm reveal-next-btn',
+        'aria-label': nextDescription,
+        title: nextDescription,
         disabled: advancing,
         onClick: async () => {
           if (advancing) return;
@@ -145,13 +146,16 @@ export function mountRevealView(container) {
             await advanceRevealStep();
           } catch (err) {
             showToast(err?.message || t('guessing.advanceErr'), 'error');
+            nextBtn.disabled = false;
           } finally {
             advancing = false;
           }
         }
       },
-      nextLabel
+      t('reveal.nextBtn')
     );
+
+    headerNextMount.appendChild(nextBtn);
 
     const endBtn = el(
       'button',
@@ -178,7 +182,7 @@ export function mountRevealView(container) {
         'div',
         { className: 'host-bar' },
         el('span', { className: 'host-bar__label' }, t('host.shortLabel')),
-        el('div', { className: 'host-bar__actions' }, nextBtn, endBtn)
+        el('div', { className: 'host-bar__actions' }, endBtn)
       )
     );
   }
@@ -466,25 +470,14 @@ export function mountRevealView(container) {
     }
   }
 
-  function tick() {
-    const r = state.room;
-    if (!r) return;
-    const endsAtMs = timestampToMillis(r.phaseEndsAt);
-    if (endsAtMs === null) return;
-    timer.update(endsAtMs - Date.now(), r.phaseDuration);
-  }
-
   render();
   loadRevealData();
-  tick();
-  const intervalId = window.setInterval(tick, 250);
 
   return {
     update: render,
     destroy() {
       destroyed = true;
       clearStepTimers();
-      clearInterval(intervalId);
     }
   };
 }

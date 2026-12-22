@@ -59,12 +59,20 @@ export function mountGuessingView(container) {
   function getOrderedAnswers() {
     const order = state.room?.order || [];
     const byId = state.roundData.answersById;
-    const list = [];
+    const myAnswerId = state.roundData.myAnswerId;
+    const others = [];
+    let mine = null;
     for (const id of order) {
       const ans = byId.get(id);
-      if (ans) list.push(ans);
+      if (!ans) continue;
+      if (id === myAnswerId) {
+        mine = ans;
+      } else {
+        others.push(ans);
+      }
     }
-    return list;
+    if (mine) others.push(mine);
+    return others;
   }
 
   function getAssignableAnswers() {
