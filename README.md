@@ -1,151 +1,179 @@
-# Quipster!
+<div align="center">
+  <img src="favicon.svg" alt="Quipster! logo" width="92" height="92" />
+  <h1>Quipster!</h1>
+  <p>
+    <strong>A Jackbox-style mobile party guessing game — zero frameworks, zero build step, runs free on Firebase Spark &amp; GitHub Pages.</strong>
+  </p>
+  <p>
+    <a href="https://gioelebucci.github.io/JackBox/">
+      <img src="https://img.shields.io/badge/PLAY%20LIVE-Quipster!-ffe640?style=for-the-badge&logo=githubpages&logoColor=120829&labelColor=ff3d9a" alt="Play Live on GitHub Pages" />
+    </a>
+  </p>
+  <p>
+    <img src="https://img.shields.io/badge/Players-3%E2%80%938-34e5ff?style=flat-square" alt="3–8 Players" />
+    <img src="https://img.shields.io/badge/Languages-IT%20%7C%20EN-95f94c?style=flat-square" alt="Italian and English" />
+    <img src="https://img.shields.io/badge/Stack-Vanilla%20ES%20Modules-7c3aed?style=flat-square" alt="Vanilla ES Modules" />
+    <img src="https://img.shields.io/badge/Backend-Firebase%20Spark%20(Free)-ff7a2f?style=flat-square" alt="Firebase Spark Free Plan" />
+  </p>
+</div>
 
-A mobile-first party guessing game built with **vanilla HTML/CSS/ES modules** and **Firebase (free Spark plan)**, ready to host statically on **GitHub Pages** with zero build step.
+<br />
 
-3–8 players join a room on their phones using a 4-letter code (or invite link `#CODE`), write secret answers to a prompt, then try to match every anonymous answer back to the friend who wrote it.
-
----
-
-## Features
-
-- **Zero build step / zero frameworks**: pure static files (`index.html`, `style.css`, ES modules, `prompts.json`, `firestore.rules`).
-- **82 original PG-13 prompts** in `prompts.json` (never repeated within a game).
-- **Host-driven Firestore state machine**: `lobby → answering → guessing → reveal → next round / final`.
-- **Resilient**:
-  - Refreshing the page reconnects automatically via persisted Firebase Anonymous Auth + `localStorage`.
-  - **Host handover**: if an active phase is 20+ seconds past `phaseEndsAt` without advancing, any current player can take over as host (enforced by `firestore.rules`).
-  - Missing players never block the game — the host advances when the timer expires.
-  - **Play Again**: host creates a fresh room and writes `nextRoom`, automatically pulling everyone into the new lobby.
-- **Party polish**: Jackbox-inspired UI, animated timer bar that shakes in the last 5 seconds, 3D card-flip reveals, flying point badges, canvas confetti podium, WebAudio synthesized SFX with mute toggle, haptic feedback, and `prefers-reduced-motion` support.
-
----
-
-## Firebase Setup (Free Spark Plan)
-
-1. **Create a project**
-   - Go to the [Firebase Console](https://console.firebase.google.com/) and create a new project on the **Spark (free)** plan (no credit card required).
-
-2. **Enable Anonymous Authentication**
-   - In the left sidebar: **Build → Authentication → Get started**.
-   - Under **Sign-in method**, enable **Anonymous** and click **Save**.
-
-3. **Create Cloud Firestore (Production mode)**
-   - Go to **Build → Firestore Database → Create database**.
-   - Choose a region close to your players and start in **Production mode** (deny all by default).
-
-4. **Publish `firestore.rules`**
-   - Open **Firestore Database → Rules**.
-   - Copy the entire contents of [`firestore.rules`](firestore.rules) into the editor and click **Publish**.
-   - *(Alternatively, deploy via the Firebase CLI: `firebase deploy --only firestore:rules`.)*
-
-5. **Register the Web App & paste your config**
-   - Go to **Project Settings (gear icon) → Your apps → Web (`</>`)**.
-   - Register an app (you don't need Firebase Hosting checked if deploying to GitHub Pages).
-   - Copy the `firebaseConfig` object into [`firebase-config.js`](firebase-config.js).
-   - *Note*: Firebase web config values are public identifiers by design. Security is enforced by `firestore.rules` and App Check.
-
-6. **Enable Firebase App Check (Recommended after testing)**
-   - In [Google Cloud Console → Security → reCAPTCHA Enterprise](https://console.cloud.google.com/security/recaptcha), create a **Website** key for your GitHub Pages domain (e.g. `<username>.github.io`) and `localhost`.
-   - Copy the **Site Key** into `recaptchaEnterpriseSiteKey` in [`firebase-config.js`](firebase-config.js).
-   - In **Firebase Console → Build → App Check → Apps**, register your web app with **reCAPTCHA Enterprise** using that key.
-   - **Testing on `localhost`**: the code automatically sets `self.FIREBASE_APPCHECK_DEBUG_TOKEN = true` on `localhost`/`127.0.0.1`. Open your browser console on localhost, copy the printed debug token UUID, and add it in **App Check → Apps → (your web app) → Manage debug tokens**.
-   - Once you confirm requests succeed in **App Check → Metrics**, click **Enforce** on **Cloud Firestore** (and optionally Authentication).
+<div align="center">
+  <table>
+    <tr>
+      <td align="center">
+        <img src="docs/media/lobby-characters.gif" alt="Lobby room code and custom SVG avatar picker" width="270" />
+        <br />
+        <sub><strong>Lobby &amp; Unique SVG Characters</strong></sub>
+      </td>
+      <td align="center">
+        <img src="docs/media/finale-leaderboard.gif" alt="Grand Finale animation and confetti podium leaderboard" width="270" />
+        <br />
+        <sub><strong>Grand Finale &amp; Confetti Podium</strong></sub>
+      </td>
+    </tr>
+  </table>
+</div>
 
 ---
 
-## Local Testing
+## Gameplay at a Glance
 
-Because ES modules require HTTP(S) (not `file://`), run a local static server from the project root:
+3–8 players join a room on their phones via a 4-letter code, invite link (`#CODE`), or built-in QR code — write secret answers to a prompt, then race to match every anonymous answer back to the friend who wrote it.
+
+<div align="center">
+  <table>
+    <tr>
+      <td align="center">
+        <img src="docs/media/answering.png" alt="Secret answer prompt screen" width="190" />
+        <br />
+        <sub><strong>1. Secret Prompts</strong></sub>
+      </td>
+      <td align="center">
+        <img src="docs/media/guessing.png" alt="Anonymous answer matching screen" width="190" />
+        <br />
+        <sub><strong>2. Guess Who</strong></sub>
+      </td>
+      <td align="center">
+        <img src="docs/media/reveal.png" alt="3D card flip reveal and breakdown" width="190" />
+        <br />
+        <sub><strong>3. Card-Flip Reveal</strong></sub>
+      </td>
+      <td align="center">
+        <img src="docs/media/scoreboard.png" alt="Round scoreboard with merged speed bonus pill" width="190" />
+        <br />
+        <sub><strong>4. Sliding Standings</strong></sub>
+      </td>
+    </tr>
+  </table>
+</div>
+
+### Scoring & Honorable Mentions
+
+- **Base Score:** `+100 pts` for every friend you match correctly.
+- **Relative Speed Bonus (`⚡`):** Locking in guesses faster than other players awards up to **+30% extra** per correct match, scaled linearly from fastest (`#1`) down to `0%` for last place and rounded to the nearest 10 (`+200 ⚡+60`). Speed only counts on guesses you actually get right.
+- **Honorable Mentions:** Before the Final Podium, standout players receive full-screen themed takeover animations across 6 merit-based categories:
+  - ⚡ **Speed Demon** — fastest average guess lock-in
+  - 🕵️ **Master of Mystery** — fooled the most friends
+  - 📖 **Open Book** — easiest voice to spot
+  - 🎭 **The Usual Suspect** — wrongly blamed the most times
+  - 🧠 **Mind Reader** — highest overall guessing accuracy
+  - 💞 **Biggest Fan** — nailed one specific friend most consistently
+
+> **Tip:** Preview all 8 full-screen takeover animations offline at [`#/animations/1`](https://gioelebucci.github.io/JackBox/#/animations/1) through [`#/animations/8`](https://gioelebucci.github.io/JackBox/#/animations/8).
+
+---
+
+## Highlights
+
+- **Zero build step &amp; zero dependencies:** Pure HTML, CSS, and native ES modules hosted straight on GitHub Pages.
+- **Bilingual (IT / EN):** **134 original prompts** in both [`prompts.it.json`](prompts.it.json) and [`prompts.json`](prompts.json) (never repeated in a game) with instant UI language switching.
+- **Hand-crafted party polish:** 12 original paper-cutout SVG characters, custom sticker illustrations, 3D card-flip reveals with accelerating drumroll buildup, FLIP-animated leaderboard climbs, canvas confetti, synthesized Web Audio SFX &amp; brass fanfares, haptics, and `prefers-reduced-motion` support.
+- **Built-in onboarding &amp; invites:** One-tap QR code modal (`js/qrcode.js`), shareable `#CODE` links, and a 4-tab visual **How to Play (`?`)** modal.
+- **Built to survive party Wi-Fi:** Automatic session reconnect via Firebase Anonymous Auth + `localStorage`, automatic **Play Again** room follow, and a rule-enforced **Host Handover** if the host stalls 20+ seconds past a timer.
+
+---
+
+## Architecture
+
+```text
+├── index.html             # App shell, topbar chrome, modals
+├── style.css              # Party UI theme, animations, responsive mobile rules
+├── prompts.json           # 134 English prompts
+├── prompts.it.json        # 134 Italian prompts
+├── firestore.rules        # Deny-by-default security rules & atomic batch checks
+├── firebase-config.js     # Firebase Web App & optional App Check config
+└── js/
+    ├── main.js            # Hash router, lazy view loader, global chrome
+    ├── state.js           # Client state store, reconnect & room subscriptions
+    ├── host.js            # Host state machine: lobby → answering → guessing → reveal → awards → final
+    ├── firebase.js        # Firestore queries, atomic writeBatches & transactions
+    ├── scoring.js         # Deterministic round & relative-speed bonus math
+    ├── awards.js          # Per-round stat accumulation & standout award selection
+    ├── avatars.js         # 12 original inline SVG characters
+    ├── icons.js           # Custom sticker SVGs (waiting states, tutorial, controls)
+    ├── sound.js           # Synthesized Web Audio SFX, drumrolls & gala fanfares
+    ├── i18n.js            # IT / EN translations
+    └── views/             # Lazy-loaded phase views (landing, lobby, answering, guessing, reveal, awards, final)
+```
+
+### Firebase Spark (Free) Plan Quotas
+
+Verified against Cloud Firestore **Standard edition** free-tier daily/monthly limits (reset daily at midnight Pacific Time):
+
+| Resource | Free Spark Quota | 1 Full Game (8 Players, 5 Rounds) |
+| :--- | :---: | :---: |
+| **Document Reads** | 50,000 / day | **~3,185** (~6.4% — **~15 full games/day**) |
+| **Document Writes** | 20,000 / day | **~280** (~1.4%) |
+| **Document Deletes** | 20,000 / day | **0** |
+| **Stored Data** | 1 GiB | Negligible (~25 KB / room) |
+| **Network Egress** | 10 GiB / month | Negligible |
+
+<details>
+<summary><strong>Detailed per-phase read/write breakdown (8 players, 5 rounds)</strong></summary>
+
+Non-host clients never attach live listeners to `answers`, `authors`, or `guesses` — they perform one-shot `getDocs` queries scoped to the active round and reuse cached round data across phases.
+
+| Phase | Reads | Writes |
+| :--- | :---: | :---: |
+| Lobby (create, 7 joins, avatar swaps, settings, start) | ~175 | ~21 |
+| Answering × 5 (host listeners, 8 atomic batches/round, room sync) | ~485 | ~125 |
+| Guessing × 5 (one-shot answers fetch, 8 guess batches/round, score tx) | ~845 | ~85 |
+| Reveal × 5 (one-shot authors &amp; guesses fetch, 44 card/board steps) | ~1,036 | ~44 |
+| Honorable Mentions &amp; Finale (intro + up to 3 awards + finale → podium) | ~45 | ~5 |
+| Security rules `get()` / `exists()` evaluation overhead | ~600 | — |
+| **Total** | **~3,186** | **~280** |
+
+</details>
+
+---
+
+## Quick Start &amp; Self-Hosting
+
+### Run Locally
+
+ES modules require HTTP(S) rather than `file://`:
 
 ```bash
 python3 -m http.server 8080
 ```
 
-Then open **3+ separate browser windows** (for example: normal window, Incognito/Private window, and a second browser profile — so each window gets its own anonymous Firebase UID) at:
+Open `http://localhost:8080/` in **3+ separate browser contexts** (normal window, Incognito, or another profile so each player receives a distinct Anonymous Auth UID).
 
-```
-http://localhost:8080/
-```
+### Firebase Spark Setup &amp; GitHub Pages Deploy
 
-### Testing `firestore.rules` with the Firebase Emulator (Optional)
+1. Create a free **Spark** project in the [Firebase Console](https://console.firebase.google.com/), enable **Authentication → Anonymous**, and create **Cloud Firestore (Production mode)**.
+2. Publish [`firestore.rules`](firestore.rules) in **Firestore → Rules** (or via `firebase deploy --only firestore:rules`).
+3. Register a Web App and paste your `firebaseConfig` (plus optional reCAPTCHA Enterprise App Check key) into [`firebase-config.js`](firebase-config.js).
+4. Push to `main` and enable **Settings → Pages → Source: GitHub Actions** — [`.github/workflows/deploy-pages.yml`](.github/workflows/deploy-pages.yml) deploys only the static site files automatically. Add `<username>.github.io` under **Authentication → Settings → Authorized domains**.
 
-If you have the Firebase CLI installed:
+<details>
+<summary><strong>Security Model &amp; Trust Note</strong></summary>
 
-```bash
-firebase init emulators   # select Firestore & Auth
-firebase emulators:start
-```
+- **Deny by default:** All reads/writes require Firebase Anonymous Auth; `rooms` allows `get` by 4-letter code only (never `list`/enumeration); `delete` is disabled everywhere.
+- **Atomic submissions:** `answers` + `authors/{round}_{uid}` + `submittedCount` increment must be written together in one `writeBatch`, verified via `existsAfter`/`getAfter` in [`firestore.rules`](firestore.rules).
+- **XSS-safe rendering:** All player-entered strings are mounted via DOM text nodes (zero `innerHTML`).
+- **Known Spark limitation:** Without paid Cloud Functions, the host browser computes round scores and reads `authors` during active rounds; a technical host could inspect DevTools early. Server-side scoring requires the Blaze plan.
 
-You can also paste `firestore.rules` into the **Rules Playground** in the Firebase Console to simulate `get`, `list`, `create`, `update`, and `delete` calls against every collection.
-
----
-
-## Deploying to GitHub Pages
-
-This repo includes a GitHub Actions workflow ([`.github/workflows/deploy-pages.yml`](.github/workflows/deploy-pages.yml)) that deploys only the static site files (`index.html`, `style.css`, `favicon.svg`, `firebase-config.js`, `prompts*.json`, and `js/`) on every push to `main`.
-
-1. Push this repository (including your filled-in `firebase-config.js`) to GitHub on `main`.
-2. Open your repository's **Settings → Pages**.
-3. Under **Build and deployment → Source**, select **GitHub Actions**.
-4. The workflow runs automatically on pushes to `main` (or trigger it manually under **Actions → Deploy to GitHub Pages → Run workflow**).
-5. Once deployed, open `https://<your-username>.github.io/<repo-name>/`.
-6. In **Firebase Console → Authentication → Settings → Authorized domains**, add `<your-username>.github.io` (if not already present).
-7. If using App Check, make sure `<your-username>.github.io` is listed in your reCAPTCHA Enterprise key's allowed domains.
-
-All routing uses the URL hash (`#ABCD`), so invite links work seamlessly on static GitHub Pages without server-side rewrites.
-
----
-
-## Security Model & Known Limitations
-
-- **Deny by default**: all reads/writes require Firebase Anonymous Auth; `rooms` supports `get` only (never `list`/enumeration); `delete` is disabled everywhere.
-- **Strict subcollection isolation**: only players in a room (`players/{uid}` exists) can read its subcollections.
-- **One answer per player per round (no edits)**: `answers` and `authors/{round}_{uid}` are create-only and must be created together in a single `writeBatch`, verified via `existsAfter`/`getAfter` in `firestore.rules`.
-- **XSS protection**: every piece of player-provided text is rendered via `textContent` / text nodes (zero `innerHTML` usage).
-- **Known limitation (trusted host browser)**: because there are no Cloud Functions on the free Spark plan, the room host's browser computes round scores and has read access to `authors` during `answering`/`guessing`. A technically savvy host could inspect DevTools to see authors early or tamper with scoring. Only server-side Cloud Functions (which require the paid Blaze plan) can remove host trust entirely.
-
----
-
-## Firestore Spark Plan Quotas & Usage Estimate
-
-Current **Firebase Spark (Free) Plan** Cloud Firestore daily quotas (reset daily at midnight Pacific Time):
-
-| Resource | Free Spark Limit |
-| :--- | :--- |
-| Document Reads | **50,000 / day** |
-| Document Writes | **20,000 / day** |
-| Document Deletes | **20,000 / day** |
-| Stored Data | **1 GiB** total |
-| Network Egress | **10 GiB / month** |
-
-### Estimated Usage for 1 Full Game (8 Players, 5 Rounds)
-
-To keep usage low, non-host players never attach live listeners to `answers`, `authors`, or `guesses` — they perform one-shot `getDocs`/`getDoc` queries filtered to the current round, and listeners unsubscribe immediately when leaving a phase.
-
-| Phase | Document Reads | Document Writes |
-| :--- | :---: | :---: |
-| Lobby (create + 8 joins + settings + start) | ~145 | ~17 |
-| Answering × 5 rounds (host live listeners + 8 batches + live `submittedCount`) | ~400 | ~120 |
-| Guessing × 5 rounds (8× `getDocs` answers + own author + host guesses listener + `submittedCount` + score tx) | ~765 | ~80 |
-| Reveal × 5 rounds (8× `getDocs` authors & guesses + card steps + scoreboard) | ~1,000 | ~44 |
-| Security rule `get()`/`exists()` evaluation overhead | ~550 | — |
-| **Total per 8-player, 5-round game** | **~2,860 reads (~5.7% of daily quota)** | **~261 writes (~1.3% of daily quota)** |
-
-That leaves room for **~17 full 8-player games per day** completely free on the Spark plan.
-
----
-
-## Manual Test Checklist (3+ Browser Windows)
-
-Use 3 separate browser contexts (e.g. Chrome normal, Chrome Incognito, Firefox) so each has a distinct anonymous UID:
-
-- [ ] **Create & Join + Unique Avatars**: Window 1 creates a room; Windows 2 & 3 join via both the 4-letter code and the copied `#CODE` invite link. Verify player names bounce into the lobby, each player gets a unique avatar, taken avatars appear locked (`🔒`) and disabled for other players, and switching avatars updates live on every screen.
-- [ ] **Validation & Error States**: Try joining an invalid code (`ZZZZ`), try joining after the game starts (4th browser window → "game already started"), try empty/long (>16 char) names.
-- [ ] **Host Settings**: Host adjusts rounds (3–10) and answer/guess timers; non-hosts see updated summary chips. Start button stays disabled until 3 players are present.
-- [ ] **Answering & Timers**: Host starts game. Verify prompt appears, character counter updates (max 140), submitting shows "Submitted! Waiting…", and game auto-advances once all 3 submit (or when timer expires / host clicks "Skip Waiting").
-- [ ] **Guessing**: Verify answers appear in random order, each player's own answer is marked **YOURS** and cannot be assigned, each player chip dims with `✓` once used and can only be assigned once, and clearing (`×`) frees the chip.
-- [ ] **Reveal & Scoring**: Verify cards flip one at a time, show the real author and right/wrong badges, animate `+1` points onto the mini-scoreboard without spoiling upcoming cards, then show the between-round scoreboard.
-- [ ] **Reconnect**: Refresh Window 2 mid-answering, mid-guessing, and mid-reveal — verify it rejoins the same room and remembers whether it already submitted.
-- [ ] **Host Handover**: Close/freeze the Host's tab during `answering`, `guessing`, or `reveal`. Wait 20 seconds past `phaseEndsAt`. Verify the `"Host seems stuck — take over?"` banner appears, click **Take Over**, and verify the new host advances the game cleanly.
-- [ ] **Final Podium & Play Again**: Finish all rounds (or use **End Game**), verify confetti + podium + full standings. Host clicks **PLAY AGAIN!** and verify Windows 2 & 3 automatically follow into the new lobby.
-- [ ] **Offline & Audio**: Toggle mute (`🔊`/`🔇`) and verify sounds/haptics mute. Toggle DevTools → Network → Offline and verify the offline banner appears and clears on reconnect.
+</details>
