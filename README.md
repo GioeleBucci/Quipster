@@ -2,10 +2,10 @@
   <img src="favicon.svg" alt="Quipster! logo" width="92" height="92" />
   <h1>Quipster!</h1>
   <p>
-    <strong>A Jackbox-style mobile party guessing game — zero frameworks, zero build step, runs free on Firebase Spark &amp; GitHub Pages.</strong>
+    <strong>A Quipster-style mobile first party game with no frameworks or build steps that runs for free on Firebase Spark &amp; GitHub Pages.</strong>
   </p>
   <p>
-    <a href="https://gioelebucci.github.io/JackBox/">
+    <a href="https://gioelebucci.github.io/Quipster/">
       <img src="https://img.shields.io/badge/PLAY%20LIVE-Quipster!-ffe640?style=for-the-badge&logo=githubpages&logoColor=120829&labelColor=ff3d9a" alt="Play Live on GitHub Pages" />
     </a>
   </p>
@@ -25,12 +25,10 @@
       <td align="center">
         <img src="docs/media/lobby-characters.gif" alt="Lobby room code and custom SVG avatar picker" width="270" />
         <br />
-        <sub><strong>Lobby &amp; Unique SVG Characters</strong></sub>
       </td>
       <td align="center">
         <img src="docs/media/finale-leaderboard.gif" alt="Grand Finale animation and confetti podium leaderboard" width="270" />
         <br />
-        <sub><strong>Grand Finale &amp; Confetti Podium</strong></sub>
       </td>
     </tr>
   </table>
@@ -38,9 +36,10 @@
 
 ---
 
-## Gameplay at a Glance
+## Gameplay
 
-3–8 players join a room on their phones via a 4-letter code, invite link (`#CODE`), or built-in QR code — write secret answers to a prompt, then race to match every anonymous answer back to the friend who wrote it.
+The game is meant for 3–8 players. Pleyers join via a 4-letter room code (an invite link or QR code can also be used).
+Each round, everyone writes a secret answer to a given prompt, then each player has to match every anonymous answer back to the person who wrote it.
 
 <div align="center">
   <table>
@@ -48,22 +47,18 @@
       <td align="center">
         <img src="docs/media/answering.png" alt="Secret answer prompt screen" width="190" />
         <br />
-        <sub><strong>1. Secret Prompts</strong></sub>
       </td>
       <td align="center">
         <img src="docs/media/guessing.png" alt="Anonymous answer matching screen" width="190" />
         <br />
-        <sub><strong>2. Guess Who</strong></sub>
       </td>
       <td align="center">
         <img src="docs/media/reveal.png" alt="3D card flip reveal and breakdown" width="190" />
         <br />
-        <sub><strong>3. Card-Flip Reveal</strong></sub>
       </td>
       <td align="center">
         <img src="docs/media/scoreboard.png" alt="Round scoreboard with merged speed bonus pill" width="190" />
         <br />
-        <sub><strong>4. Sliding Standings</strong></sub>
       </td>
     </tr>
   </table>
@@ -73,23 +68,10 @@
 
 - **Base Score:** `+100 pts` for every friend you match correctly.
 - **Relative Speed Bonus (`⚡`):** Locking in guesses faster than other players awards up to **+30% extra** per correct match, scaled linearly from fastest (`#1`) down to `0%` for last place and rounded to the nearest 10 (`+200 ⚡+60`). Speed only counts on guesses you actually get right.
-- **Honorable Mentions:** Before the Final Podium, standout players receive full-screen themed takeover animations across 6 merit-based categories:
-  - ⚡ **Speed Demon** — fastest average guess lock-in
-  - 🕵️ **Master of Mystery** — fooled the most friends
-  - 📖 **Open Book** — easiest voice to spot
-  - 🎭 **The Usual Suspect** — wrongly blamed the most times
-  - 🧠 **Mind Reader** — highest overall guessing accuracy
-  - 💞 **Biggest Fan** — nailed one specific friend most consistently
 
-> **Tip:** Preview all 8 full-screen takeover animations offline at [`#/animations/1`](https://gioelebucci.github.io/JackBox/#/animations/1) through [`#/animations/8`](https://gioelebucci.github.io/JackBox/#/animations/8).
+### Highlights
 
----
-
-## Highlights
-
-- **Zero build step &amp; zero dependencies:** Pure HTML, CSS, and native ES modules hosted straight on GitHub Pages.
-- **Bilingual (IT / EN):** **134 original prompts** in both [`prompts.it.json`](prompts.it.json) and [`prompts.json`](prompts.json) (never repeated in a game) with instant UI language switching.
-- **Hand-crafted party polish:** 12 original paper-cutout SVG characters, custom sticker illustrations, 3D card-flip reveals with accelerating drumroll buildup, FLIP-animated leaderboard climbs, canvas confetti, synthesized Web Audio SFX &amp; brass fanfares, haptics, and `prefers-reduced-motion` support.
+- **Bilingual (IT / EN):**
 - **Built-in onboarding &amp; invites:** One-tap QR code modal (`js/qrcode.js`), shareable `#CODE` links, and a 4-tab visual **How to Play (`?`)** modal.
 - **Built to survive party Wi-Fi:** Automatic session reconnect via Firebase Anonymous Auth + `localStorage`, automatic **Play Again** room follow, and a rule-enforced **Host Handover** if the host stalls 20+ seconds past a timer.
 
@@ -120,7 +102,7 @@
 
 ### Firebase Spark (Free) Plan Quotas
 
-Verified against Cloud Firestore **Standard edition** free-tier daily/monthly limits (reset daily at midnight Pacific Time):
+Verified against Cloud Firestore **Standard edition** free-tier daily/monthly limits.
 
 | Resource | Free Spark Quota | 1 Full Game (8 Players, 5 Rounds) |
 | :--- | :---: | :---: |
