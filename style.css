@@ -2289,6 +2289,13 @@ body {
   }
 }
 
+@media (min-width: 600px) {
+  .avatar-grid {
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+    gap: 10px;
+  }
+}
+
 @media (min-width: 820px) {
   html {
     font-size: 18px;
