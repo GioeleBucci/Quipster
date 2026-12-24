@@ -2,7 +2,8 @@
   <img src="favicon.svg" alt="Quipster! logo" width="92" height="92" />
   <h1>Quipster!</h1>
   <p>
-    <strong>A Quipster-style mobile first party game with no frameworks or build steps that runs for free on Firebase Spark &amp; GitHub Pages.</strong>
+    <strong>A Jackbox-style, mobile first, party game about guessing your friend's answers!</strong></br>
+      The game has no frameworks or build steps and runs for free on Firebase Spark &amp; GitHub Pages.
   </p>
   <p>
     <a href="https://gioelebucci.github.io/Quipster/">
@@ -24,11 +25,9 @@
     <tr>
       <td align="center">
         <img src="docs/media/lobby-characters.gif" alt="Lobby room code and custom SVG avatar picker" width="270" />
-        <br />
       </td>
       <td align="center">
         <img src="docs/media/finale-leaderboard.gif" alt="Grand Finale animation and confetti podium leaderboard" width="270" />
-        <br />
       </td>
     </tr>
   </table>
@@ -38,7 +37,7 @@
 
 ## Gameplay
 
-The game is meant for 3–8 players. Pleyers join via a 4-letter room code (an invite link or QR code can also be used).
+The game is meant for 3–8 players. Players join via a 4-letter room code (an invite link or QR code can also be used).
 Each round, everyone writes a secret answer to a given prompt, then each player has to match every anonymous answer back to the person who wrote it.
 
 <div align="center">
@@ -46,32 +45,28 @@ Each round, everyone writes a secret answer to a given prompt, then each player 
     <tr>
       <td align="center">
         <img src="docs/media/answering.png" alt="Secret answer prompt screen" width="190" />
-        <br />
       </td>
       <td align="center">
         <img src="docs/media/guessing.png" alt="Anonymous answer matching screen" width="190" />
-        <br />
       </td>
       <td align="center">
         <img src="docs/media/reveal.png" alt="3D card flip reveal and breakdown" width="190" />
-        <br />
       </td>
       <td align="center">
         <img src="docs/media/scoreboard.png" alt="Round scoreboard with merged speed bonus pill" width="190" />
-        <br />
       </td>
     </tr>
   </table>
 </div>
 
-### Scoring & Honorable Mentions
+### Scoring
 
 - **Base Score:** `+100 pts` for every friend you match correctly.
 - **Relative Speed Bonus (`⚡`):** Locking in guesses faster than other players awards up to **+30% extra** per correct match, scaled linearly from fastest (`#1`) down to `0%` for last place and rounded to the nearest 10 (`+200 ⚡+60`). Speed only counts on guesses you actually get right.
 
 ### Highlights
 
-- **Bilingual (IT / EN):**
+- **Bilingual (IT / EN)**
 - **Built-in onboarding &amp; invites:** One-tap QR code modal (`js/qrcode.js`), shareable `#CODE` links, and a 4-tab visual **How to Play (`?`)** modal.
 - **Built to survive party Wi-Fi:** Automatic session reconnect via Firebase Anonymous Auth + `localStorage`, automatic **Play Again** room follow, and a rule-enforced **Host Handover** if the host stalls 20+ seconds past a timer.
 
@@ -122,10 +117,10 @@ Non-host clients never attach live listeners to `answers`, `authors`, or `guesse
 | Lobby (create, 7 joins, avatar swaps, settings, start) | ~175 | ~21 |
 | Answering × 5 (host listeners, 8 atomic batches/round, room sync) | ~485 | ~125 |
 | Guessing × 5 (one-shot answers fetch, 8 guess batches/round, score tx) | ~845 | ~85 |
-| Reveal × 5 (one-shot authors &amp; guesses fetch, 44 card/board steps) | ~1,036 | ~44 |
+| Reveal × 5 (one-shot authors &amp; guesses fetch, 44 card/board steps) | ~1,035 | ~44 |
 | Honorable Mentions &amp; Finale (intro + up to 3 awards + finale → podium) | ~45 | ~5 |
 | Security rules `get()` / `exists()` evaluation overhead | ~600 | — |
-| **Total** | **~3,186** | **~280** |
+| **Total** | **~3,185** | **~280** |
 
 </details>
 
