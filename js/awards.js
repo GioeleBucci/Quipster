@@ -151,20 +151,84 @@ function evaluateScalarCategory(entries, { higherIsBetter = true, minScale, minS
   return { winner, standout };
 }
 
-/**
- * Select the most impressive Honorable Mentions from accumulated room.stats.
- *
- * Rules:
- * - Room size <= 4 players -> up to 2 awards; 5+ players -> up to 3 awards.
- * - Pure meritocracy: top standout scores win (same player may win multiple).
- * - Weak or tied categories are skipped.
- */
-export function selectHonorableMentions(stats, players, totalRoundsPlayed = 1) {
-  const playerList = (players || []).filter((p) => p && p.uid);
-  const playerCount = playerList.length;
-  if (playerCount < 2 || !stats || typeof stats !== 'object') return [];
+const MUTUALLY_EXCLUSIVE_PAIR = new Set(['master_of_mystery', 'usual_suspect']);
 
-  const maxAwards = playerCount <= 4 ? 2 : 3;
+function isExclusiveConflict(idA, idB) {
+  return idA !== idB && MUTUALLY_EXCLUSIVE_PAIR.has(idA) && MUTUALLY_EXCLUSIVE_PAIR.has(idB);
+}
+
+/**
+ * Find the valid subset of `candidates` (size <= maxCount, all distinct winner UIDs,
+ * never both master_of_mystery and usual_suspect, and compatible with pre-selected sets)
+ * that maximizes (count, total standout).
+ */
+function pickOptimalDistinctSubset(candidates, maxCount, usedUids = new Set(), usedIds = new Set()) {
+  if (maxCount <= 0 || candidates.length === 0) return [];
+
+  let best = [];
+  let bestScore = -1;
+  let bestKey = '';
+
+  const current = [];
+  const currentUids = new Set(usedUids);
+  const currentIds = new Set(usedIds);
+
+  function backtrack(startIdx, scoreSum) {
+    if (current.length > 0) {
+      const isBetterCount = current.length > best.length;
+      const isSameCount = current.length === best.length;
+      const key = current
+        .map((c) => c.award.id)
+        .sort()
+        .join(',');
+
+      if (
+        isBetterCount ||
+        (isSameCount && scoreSum > bestScore + 1e-9) ||
+        (isSameCount && Math.abs(scoreSum - bestScore) <= 1e-9 && (!bestKey || key < bestKey))
+      ) {
+        best = [...current];
+        bestScore = scoreSum;
+        bestKey = key;
+      }
+    }
+
+    if (current.length >= maxCount) return;
+
+    for (let i = startIdx; i < candidates.length; i++) {
+      const cand = candidates[i];
+      const { id, uid } = cand.award;
+      if (currentUids.has(uid) || currentIds.has(id)) continue;
+
+      let conflicts = false;
+      for (const existingId of currentIds) {
+        if (isExclusiveConflict(id, existingId)) {
+          conflicts = true;
+          break;
+        }
+      }
+      if (conflicts) continue;
+
+      current.push(cand);
+      currentUids.add(uid);
+      currentIds.add(id);
+
+      backtrack(i + 1, scoreSum + cand.standout);
+
+      current.pop();
+      currentUids.delete(uid);
+      currentIds.delete(id);
+    }
+  }
+
+  backtrack(0, 0);
+  return best;
+}
+
+/**
+ * Evaluate all 6 Honorable Mentions categories using the given `minStandout` margin.
+ */
+function evaluateAllCategories(stats, playerList, totalRoundsPlayed, minStandout) {
   const minSpeedRounds = Math.min(2, Math.max(1, totalRoundsPlayed));
   const candidates = [];
 
@@ -181,7 +245,8 @@ export function selectHonorableMentions(stats, players, totalRoundsPlayed = 1) {
     }
     const res = evaluateScalarCategory(entries, {
       higherIsBetter: false,
-      minScale: 5000
+      minScale: 5000,
+      minStandout
     });
     if (res) {
       candidates.push({
@@ -213,6 +278,7 @@ export function selectHonorableMentions(stats, players, totalRoundsPlayed = 1) {
     const res = evaluateScalarCategory(entries, {
       higherIsBetter: true,
       minScale: 0.15,
+      minStandout,
       checkWinner: (w) => w.value > 0.5
     });
     if (res) {
@@ -246,6 +312,7 @@ export function selectHonorableMentions(stats, players, totalRoundsPlayed = 1) {
     const res = evaluateScalarCategory(entries, {
       higherIsBetter: true,
       minScale: 0.15,
+      minStandout,
       checkWinner: (w) => w.value >= 0.6
     });
     if (res) {
@@ -273,6 +340,7 @@ export function selectHonorableMentions(stats, players, totalRoundsPlayed = 1) {
     const res = evaluateScalarCategory(entries, {
       higherIsBetter: true,
       minScale: 2,
+      minStandout,
       checkWinner: (w) => w.value >= 3
     });
     if (res) {
@@ -303,6 +371,7 @@ export function selectHonorableMentions(stats, players, totalRoundsPlayed = 1) {
     const res = evaluateScalarCategory(entries, {
       higherIsBetter: true,
       minScale: 0.15,
+      minStandout,
       checkWinner: (w) => w.value >= 0.5
     });
     if (res) {
@@ -357,6 +426,7 @@ export function selectHonorableMentions(stats, players, totalRoundsPlayed = 1) {
     const res = evaluateScalarCategory(entries, {
       higherIsBetter: true,
       minScale: 1.0,
+      minStandout,
       checkWinner: (w) => w.hits >= Math.min(3, w.total) && w.hits >= 2 && w.rate >= 0.75
     });
     if (res) {
@@ -373,6 +443,48 @@ export function selectHonorableMentions(stats, players, totalRoundsPlayed = 1) {
     }
   }
 
-  candidates.sort((a, b) => b.standout - a.standout || a.award.id.localeCompare(b.award.id));
-  return candidates.slice(0, maxAwards).map((c) => c.award);
+  return candidates;
+}
+
+/**
+ * Select the most impressive Honorable Mentions from accumulated room.stats.
+ *
+ * Rules:
+ * - Room size >= 4 players -> target 3 distinct players; < 4 players -> up to 2 distinct players.
+ * - Each player receives at most 1 award.
+ * - `master_of_mystery` and `usual_suspect` are mutually exclusive (at most one per game).
+ * - Pass 1 picks the optimal subset of strict standout (#1) winners (minStandout = 0.35).
+ * - Pass 2 (for 4+ players when Pass 1 has < 3 distinct players) relaxes minStandout to 0
+ *   for remaining unused categories while still only awarding undisputed #1 winners who pass
+ *   their category's minimum threshold (never runners-up).
+ */
+export function selectHonorableMentions(stats, players, totalRoundsPlayed = 1) {
+  const playerList = (players || []).filter((p) => p && p.uid);
+  const playerCount = playerList.length;
+  if (playerCount < 2 || !stats || typeof stats !== 'object') return [];
+
+  const maxAwards = playerCount >= 4 ? 3 : 2;
+
+  // Pass 1: Strict standout winners.
+  const strictCandidates = evaluateAllCategories(stats, playerList, totalRoundsPlayed, 0.35);
+  const chosen = pickOptimalDistinctSubset(strictCandidates, maxAwards);
+
+  // Pass 2: For 4+ players, relax standout margin if fewer than 3 distinct players qualified.
+  if (playerCount >= 4 && chosen.length < maxAwards) {
+    const usedUids = new Set(chosen.map((c) => c.award.uid));
+    const usedIds = new Set(chosen.map((c) => c.award.id));
+    const relaxedCandidates = evaluateAllCategories(stats, playerList, totalRoundsPlayed, 0).filter(
+      (c) => !usedIds.has(c.award.id) && !usedUids.has(c.award.uid)
+    );
+    const extras = pickOptimalDistinctSubset(
+      relaxedCandidates,
+      maxAwards - chosen.length,
+      usedUids,
+      usedIds
+    );
+    chosen.push(...extras);
+  }
+
+  chosen.sort((a, b) => b.standout - a.standout || a.award.id.localeCompare(b.award.id));
+  return chosen.map((c) => c.award);
 }
