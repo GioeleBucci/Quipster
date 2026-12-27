@@ -7,43 +7,131 @@ const FADE_STEP_MS = 30;
 
 let manifestPromise = null;
 let manifestData = null;
+
+// Track every live Audio instance and its own fade timer so no track can ever be
+// orphaned by overlapping fades, rapid screen switches, or mute toggles.
+const liveAudios = new Set();
+const fadeTimers = new Map();
+
 let currentCategory = null;
 let activeAudio = null;
 let activeTrackUrl = '';
-let fadeInterval = null;
+let lastTrackUrl = '';
 let desiredCategory = null;
+let switchingToCategory = null;
 let pendingPlayOnGesture = false;
 let gestureHooked = false;
 let switchSeq = 0;
 
-function clearFade() {
-  if (fadeInterval !== null) {
-    clearInterval(fadeInterval);
-    fadeInterval = null;
+function clearAudioFade(audio) {
+  const timer = fadeTimers.get(audio);
+  if (timer !== undefined) {
+    clearInterval(timer);
+    fadeTimers.delete(audio);
+  }
+}
+
+function killAudio(audio) {
+  if (!audio) return;
+  clearAudioFade(audio);
+  audio.onended = null;
+  audio.onerror = null;
+  if (activeAudio === audio) {
+    activeAudio = null;
+    activeTrackUrl = '';
+    currentCategory = null;
+  }
+  liveAudios.delete(audio);
+  try {
+    audio.muted = true;
+    audio.volume = 0;
+    audio.pause();
+    audio.currentTime = 0;
+  } catch {
+    // Ignore audio teardown errors.
+  }
+}
+
+function killAllAudio() {
+  pendingPlayOnGesture = false;
+  switchingToCategory = null;
+  activeAudio = null;
+  activeTrackUrl = '';
+  currentCategory = null;
+  for (const audio of Array.from(liveAudios)) {
+    killAudio(audio);
   }
 }
 
 function fadeAudioVolume(audio, fromVol, toVol, durationMs, onDone) {
-  clearFade();
-  if (!audio) {
+  if (!audio || !liveAudios.has(audio)) {
     if (onDone) onDone();
     return;
   }
+  clearAudioFade(audio);
 
   const steps = Math.max(1, Math.round(durationMs / FADE_STEP_MS));
   let step = 0;
-  audio.volume = Math.max(0, Math.min(1, fromVol));
+  try {
+    audio.volume = Math.max(0, Math.min(1, fromVol));
+  } catch {
+    // Ignore read-only volume errors on mobile browsers (e.g. iOS Safari).
+  }
 
-  fadeInterval = window.setInterval(() => {
+  const timer = window.setInterval(() => {
+    if (!liveAudios.has(audio)) {
+      clearAudioFade(audio);
+      return;
+    }
     step += 1;
     const progress = Math.min(1, step / steps);
     const nextVol = fromVol + (toVol - fromVol) * progress;
-    audio.volume = Math.max(0, Math.min(1, nextVol));
+    try {
+      audio.volume = Math.max(0, Math.min(1, nextVol));
+    } catch {
+      // Ignore read-only volume errors.
+    }
     if (progress >= 1) {
-      clearFade();
+      clearAudioFade(audio);
       if (onDone) onDone();
     }
   }, FADE_STEP_MS);
+
+  fadeTimers.set(audio, timer);
+}
+
+function fadeOutLiveAudios(durationMs, onAllDone) {
+  pendingPlayOnGesture = false;
+  activeAudio = null;
+  activeTrackUrl = '';
+  currentCategory = null;
+
+  const fading = [];
+  for (const audio of Array.from(liveAudios)) {
+    audio.onended = null;
+    audio.onerror = null;
+    if (audio.paused || audio.muted || audio.volume <= 0.01) {
+      killAudio(audio);
+    } else {
+      fading.push(audio);
+    }
+  }
+
+  if (fading.length === 0) {
+    if (onAllDone) onAllDone();
+    return;
+  }
+
+  let remaining = fading.length;
+  for (const audio of fading) {
+    fadeAudioVolume(audio, audio.volume, 0, durationMs, () => {
+      killAudio(audio);
+      remaining -= 1;
+      if (remaining === 0 && onAllDone) {
+        onAllDone();
+      }
+    });
+  }
 }
 
 async function loadManifest() {
@@ -74,110 +162,130 @@ function pickTrack(tracks, excludeUrl = '') {
 function ensureGestureUnlock() {
   if (gestureHooked) return;
   gestureHooked = true;
-  const unlock = () => {
+  const unlock = (event) => {
     if (!pendingPlayOnGesture || isMuted()) return;
+    if (event?.target?.closest?.('#sound-toggle')) return;
     pendingPlayOnGesture = false;
-    if (activeAudio && desiredCategory) {
-      activeAudio
-        .play()
-        .then(() => {
-          fadeAudioVolume(activeAudio, activeAudio.volume, TARGET_VOLUME, FADE_DURATION_MS);
-        })
-        .catch(() => {
-          pendingPlayOnGesture = true;
-        });
-    } else if (desiredCategory) {
-      setMusicCategory(desiredCategory);
+
+    const audio = activeAudio;
+    const targetCategory = desiredCategory;
+    if (audio && liveAudios.has(audio) && targetCategory) {
+      audio.muted = false;
+      const playPromise = audio.play();
+      if (playPromise && typeof playPromise.then === 'function') {
+        playPromise
+          .then(() => {
+            if (
+              activeAudio !== audio ||
+              !liveAudios.has(audio) ||
+              isMuted() ||
+              desiredCategory !== targetCategory
+            ) {
+              killAudio(audio);
+              return;
+            }
+            fadeAudioVolume(audio, audio.volume, TARGET_VOLUME, FADE_DURATION_MS);
+          })
+          .catch(() => {
+            if (
+              activeAudio === audio &&
+              liveAudios.has(audio) &&
+              !isMuted() &&
+              desiredCategory === targetCategory
+            ) {
+              pendingPlayOnGesture = true;
+            }
+          });
+      } else {
+        fadeAudioVolume(audio, audio.volume, TARGET_VOLUME, FADE_DURATION_MS);
+      }
+    } else if (targetCategory) {
+      setMusicCategory(targetCategory);
     }
   };
   window.addEventListener('pointerdown', unlock, { passive: true });
   window.addEventListener('keydown', unlock, { passive: true });
 }
 
-function stopCurrentAudio({ fade = true } = {}) {
-  pendingPlayOnGesture = false;
-  const prev = activeAudio;
-  activeAudio = null;
-  activeTrackUrl = '';
-  currentCategory = null;
-
-  if (!prev) {
-    clearFade();
-    return;
-  }
-
-  prev.onended = null;
-  prev.onerror = null;
-
-  if (!fade || prev.paused || prev.volume <= 0.01) {
-    clearFade();
-    try {
-      prev.pause();
-      prev.currentTime = 0;
-    } catch {
-      // Ignore audio teardown errors.
-    }
-    return;
-  }
-
-  const startVol = prev.volume;
-  fadeAudioVolume(prev, startVol, 0, FADE_DURATION_MS, () => {
-    try {
-      prev.pause();
-      prev.currentTime = 0;
-    } catch {
-      // Ignore audio teardown errors.
-    }
-  });
-}
-
 function startTrackForCategory(category, tracks, seq) {
   if (seq !== switchSeq || desiredCategory !== category || isMuted()) return;
-  const url = pickTrack(tracks, activeTrackUrl);
-  if (!url) return;
+
+  // Invariant: guarantee no other track can ever remain playing alongside the new one.
+  for (const existing of Array.from(liveAudios)) {
+    killAudio(existing);
+  }
+
+  const url = pickTrack(tracks, lastTrackUrl);
+  if (!url) {
+    switchingToCategory = null;
+    return;
+  }
 
   const audio = new Audio(url);
   audio.preload = 'auto';
   audio.loop = tracks.length === 1;
+  audio.muted = false;
   audio.volume = 0;
 
+  liveAudios.add(audio);
+
   audio.onended = () => {
-    if (activeAudio !== audio || desiredCategory !== category || isMuted()) return;
+    if (activeAudio !== audio || !liveAudios.has(audio) || desiredCategory !== category || isMuted()) {
+      killAudio(audio);
+      return;
+    }
     if (tracks.length > 1) {
-      activeAudio = null;
+      killAudio(audio);
       startTrackForCategory(category, tracks, switchSeq);
     }
   };
 
   audio.onerror = () => {
-    if (activeAudio === audio) {
-      activeAudio = null;
-      activeTrackUrl = '';
-      currentCategory = null;
-    }
+    killAudio(audio);
   };
 
   activeAudio = audio;
   activeTrackUrl = url;
+  lastTrackUrl = url;
   currentCategory = category;
+  switchingToCategory = null;
 
   const playPromise = audio.play();
   if (playPromise && typeof playPromise.then === 'function') {
     playPromise
       .then(() => {
-        if (activeAudio !== audio || isMuted()) {
-          audio.pause();
+        if (
+          activeAudio !== audio ||
+          !liveAudios.has(audio) ||
+          isMuted() ||
+          desiredCategory !== category
+        ) {
+          killAudio(audio);
           return;
         }
         pendingPlayOnGesture = false;
+        audio.muted = false;
         fadeAudioVolume(audio, 0, TARGET_VOLUME, FADE_DURATION_MS);
       })
       .catch(() => {
+        if (
+          activeAudio !== audio ||
+          !liveAudios.has(audio) ||
+          isMuted() ||
+          desiredCategory !== category
+        ) {
+          killAudio(audio);
+          return;
+        }
         // Browser blocked autoplay before user interaction; retry on next gesture.
         pendingPlayOnGesture = true;
         ensureGestureUnlock();
       });
   } else {
+    if (activeAudio !== audio || !liveAudios.has(audio) || isMuted()) {
+      killAudio(audio);
+      return;
+    }
     fadeAudioVolume(audio, 0, TARGET_VOLUME, FADE_DURATION_MS);
   }
 }
@@ -188,83 +296,89 @@ function startTrackForCategory(category, tracks, seq) {
  */
 export async function setMusicCategory(category) {
   const next = category || null;
-  desiredCategory = next;
 
   if (!next) {
+    if (desiredCategory === null && !activeAudio && !switchingToCategory) {
+      return;
+    }
+    desiredCategory = null;
+    switchingToCategory = null;
     switchSeq += 1;
-    stopCurrentAudio({ fade: true });
+    fadeOutLiveAudios(FADE_DURATION_MS);
     return;
   }
 
+  desiredCategory = next;
+
   if (isMuted()) {
+    switchingToCategory = null;
     switchSeq += 1;
-    stopCurrentAudio({ fade: false });
+    killAllAudio();
     return;
   }
 
   // Already playing (or awaiting gesture unlock for) this category — keep going smoothly.
-  if (currentCategory === next && activeAudio) {
-    if (activeAudio.paused && !pendingPlayOnGesture) {
-      activeAudio
-        .play()
-        .then(() => fadeAudioVolume(activeAudio, activeAudio.volume, TARGET_VOLUME, FADE_DURATION_MS))
-        .catch(() => {
-          pendingPlayOnGesture = true;
-          ensureGestureUnlock();
-        });
+  if (currentCategory === next && activeAudio && liveAudios.has(activeAudio)) {
+    const audio = activeAudio;
+    if (audio.paused && !pendingPlayOnGesture) {
+      audio.muted = false;
+      const playPromise = audio.play();
+      if (playPromise && typeof playPromise.then === 'function') {
+        playPromise
+          .then(() => {
+            if (
+              activeAudio !== audio ||
+              !liveAudios.has(audio) ||
+              isMuted() ||
+              desiredCategory !== next
+            ) {
+              killAudio(audio);
+              return;
+            }
+            fadeAudioVolume(audio, audio.volume, TARGET_VOLUME, FADE_DURATION_MS);
+          })
+          .catch(() => {
+            if (activeAudio === audio && liveAudios.has(audio) && !isMuted() && desiredCategory === next) {
+              pendingPlayOnGesture = true;
+              ensureGestureUnlock();
+            }
+          });
+      } else {
+        fadeAudioVolume(audio, audio.volume, TARGET_VOLUME, FADE_DURATION_MS);
+      }
     }
     return;
   }
 
+  // Already transitioning to this category (awaiting manifest or fading out previous track).
+  if (switchingToCategory === next) {
+    return;
+  }
+
+  switchingToCategory = next;
   const seq = ++switchSeq;
   const manifest = await loadManifest();
   if (seq !== switchSeq || desiredCategory !== next || isMuted()) return;
 
   const tracks = Array.isArray(manifest[next]) ? manifest[next] : [];
   if (tracks.length === 0) {
-    stopCurrentAudio({ fade: true });
+    switchingToCategory = null;
+    fadeOutLiveAudios(FADE_DURATION_MS);
     return;
   }
 
-  const prev = activeAudio;
-  activeAudio = null;
-  activeTrackUrl = '';
-  currentCategory = null;
-
-  if (prev && !prev.paused && prev.volume > 0.01) {
-    prev.onended = null;
-    prev.onerror = null;
-    fadeAudioVolume(prev, prev.volume, 0, Math.round(FADE_DURATION_MS * 0.7), () => {
-      try {
-        prev.pause();
-        prev.currentTime = 0;
-      } catch {
-        // Ignore teardown errors.
-      }
-      if (seq === switchSeq && desiredCategory === next && !isMuted()) {
-        startTrackForCategory(next, tracks, seq);
-      }
-    });
-  } else {
-    if (prev) {
-      prev.onended = null;
-      prev.onerror = null;
-      try {
-        prev.pause();
-        prev.currentTime = 0;
-      } catch {
-        // Ignore teardown errors.
-      }
+  fadeOutLiveAudios(Math.round(FADE_DURATION_MS * 0.7), () => {
+    if (seq === switchSeq && desiredCategory === next && !isMuted()) {
+      startTrackForCategory(next, tracks, seq);
     }
-    startTrackForCategory(next, tracks, seq);
-  }
+  });
 }
 
 // Keep background music strictly synced with the single top-bar sound toggle.
 onMuteChange((muted) => {
   if (muted) {
     switchSeq += 1;
-    stopCurrentAudio({ fade: false });
+    killAllAudio();
   } else if (desiredCategory) {
     setMusicCategory(desiredCategory);
   }
