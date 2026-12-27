@@ -1,5 +1,5 @@
 import { createAvatarSvg } from './avatars.js';
-import { getAvatar } from './constants.js';
+import { getAvatar, MAX_PROMPT_LENGTH } from './constants.js';
 import { LANGUAGE_OPTIONS, t } from './i18n.js';
 import {
   createArrowLeftIcon,
@@ -495,6 +495,44 @@ export function sanitizeAnswerText(raw) {
     .replace(/[\r\n]+/g, ' ')
     .trim()
     .slice(0, 140);
+}
+
+export function sanitizePromptText(raw) {
+  return String(raw || '')
+    .replace(/[\r\n]+/g, ' ')
+    .trim()
+    .slice(0, MAX_PROMPT_LENGTH);
+}
+
+/**
+ * Toggle the full-screen red side vignette shown when <= 10s remain and player hasn't submitted.
+ * @param {'none' | 'warn' | 'critical'} level
+ */
+export function setUrgencyLevel(level = 'none') {
+  const node = document.getElementById('urgency-vignette');
+  if (!node) return;
+  node.classList.toggle('is-warn', level === 'warn');
+  node.classList.toggle('is-critical', level === 'critical');
+}
+
+export function createFinalMultiplierPill() {
+  return el('span', { className: 'multiplier-pill' }, t('round.finalMultiplier'));
+}
+
+export function createPromptAuthorBadge(authorUid, playersByUid) {
+  if (!authorUid) return null;
+  const author = playersByUid?.get?.(authorUid) || null;
+  if (!author) return null;
+  const av = getAvatar(author.avatar);
+  return el(
+    'span',
+    {
+      className: 'prompt-author-badge',
+      style: { '--player-color': av.color }
+    },
+    createAvatarBadge(author.avatar, 'xs'),
+    el('span', {}, t('round.promptBy', { name: author.name }))
+  );
 }
 
 /**

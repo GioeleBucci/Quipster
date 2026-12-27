@@ -3945,6 +3945,196 @@ body.award-theme--speed_demon .brand__text {
 }
 
 /* =========================================
+   10-Second Urgency Side Vignette
+   ========================================= */
+
+.urgency-vignette {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 35;
+  opacity: 0;
+  background:
+    linear-gradient(
+      90deg,
+      rgba(255, 36, 68, 0.58) 0%,
+      rgba(255, 36, 68, 0.2) 13%,
+      rgba(255, 36, 68, 0) 28%,
+      rgba(255, 36, 68, 0) 72%,
+      rgba(255, 36, 68, 0.2) 87%,
+      rgba(255, 36, 68, 0.58) 100%
+    ),
+    radial-gradient(
+      ellipse at center,
+      rgba(255, 36, 68, 0) 58%,
+      rgba(255, 24, 58, 0.34) 100%
+    );
+  transition: opacity 0.25s ease;
+}
+
+.urgency-vignette.is-warn {
+  opacity: 0.72;
+  animation: urgencyPulse 1.15s ease-in-out infinite;
+}
+
+.urgency-vignette.is-critical {
+  opacity: 1;
+  box-shadow: inset 0 0 42px rgba(255, 36, 68, 0.65);
+  animation: urgencyPulseFast 0.55s ease-in-out infinite;
+}
+
+@keyframes urgencyPulse {
+  0%, 100% { opacity: 0.46; }
+  50% { opacity: 0.82; }
+}
+
+@keyframes urgencyPulseFast {
+  0%, 100% { opacity: 0.65; }
+  50% { opacity: 1; }
+}
+
+/* =========================================
+   Final Round 1.5x Pill & Custom Prompt UI
+   ========================================= */
+
+.phase-pills-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.multiplier-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 12px;
+  border-radius: var(--radius-pill);
+  background: linear-gradient(135deg, var(--yellow) 0%, var(--orange) 100%);
+  color: var(--ink);
+  border: 2.5px solid var(--ink);
+  box-shadow: 0 3px 0 var(--ink);
+  font-family: var(--font-display);
+  font-size: 0.85rem;
+  letter-spacing: 0.04em;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+
+.prompt-card__author {
+  margin-top: 10px;
+  display: flex;
+  justify-content: center;
+}
+
+.prompt-card__author:empty {
+  display: none;
+}
+
+.prompt-author-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px 4px 6px;
+  border-radius: var(--radius-pill);
+  background: rgba(18, 8, 41, 0.14);
+  border: 2px solid var(--ink);
+  color: var(--text-dark);
+  font-size: 0.82rem;
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.prompt-mini .prompt-author-badge {
+  margin-left: 8px;
+  background: var(--surface);
+  border-color: var(--player-color, var(--cyan));
+  color: var(--text);
+  vertical-align: middle;
+}
+
+.avatar--xs {
+  width: 22px;
+  height: 22px;
+  border-width: 2px;
+  flex-shrink: 0;
+}
+
+.prompt-card--writer {
+  background: linear-gradient(135deg, #fff5c0 0%, #ffe640 100%);
+}
+
+.prompt-unlimited-pill {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  padding: 5px 12px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-raised);
+  border: 2px solid var(--cyan);
+  color: var(--cyan);
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.prompting-hero-icon {
+  width: 112px;
+  height: 112px;
+  margin: 0 auto 4px;
+}
+
+.prompt-picker-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 12px;
+}
+
+.prompt-picker-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 14px 10px;
+  border: var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface-raised);
+  color: var(--text);
+  font-family: var(--font-body);
+  font-weight: 700;
+  font-size: 1rem;
+  box-shadow: var(--shadow-sm);
+  cursor: pointer;
+  transition: transform 0.12s var(--spring), box-shadow 0.12s ease, border-color 0.12s ease;
+}
+
+.prompt-picker-btn:hover:not(:disabled) {
+  transform: translateY(-2px);
+  border-color: var(--player-color, var(--yellow));
+  box-shadow: 0 6px 0 var(--ink);
+}
+
+.prompt-picker-btn:active:not(:disabled) {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 var(--ink);
+}
+
+.prompt-picker-btn:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.prompt-picker-btn__name {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 5px;
+  text-align: center;
+  word-break: break-word;
+}
+
+/* =========================================
    Reduced Motion Preference
    ========================================= */
 
@@ -3956,6 +4146,8 @@ body.award-theme--speed_demon .brand__text {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
+  .urgency-vignette.is-warn,
+  .urgency-vignette.is-critical,
   .bg-blob,
   .bg-shape,
   .timer--danger,

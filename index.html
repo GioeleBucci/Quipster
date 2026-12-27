@@ -13,7 +13,7 @@
   <link rel="preconnect" href="https://identitytoolkit.googleapis.com" crossorigin>
   <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Lilita+One&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=8">
+  <link rel="stylesheet" href="style.css?v=9">
   <link rel="modulepreload" href="js/constants.js">
   <link rel="modulepreload" href="js/i18n.js">
   <link rel="modulepreload" href="js/sound.js">
@@ -36,6 +36,9 @@
 
   <!-- Confetti overlay for final podium -->
   <canvas id="confetti-canvas" class="confetti-canvas" aria-hidden="true"></canvas>
+
+  <!-- 10-second urgency edge vignette overlay -->
+  <div id="urgency-vignette" class="urgency-vignette" aria-hidden="true"></div>
 
   <!-- Offline banner -->
   <div id="offline-banner" class="banner banner--offline hidden" role="alert" aria-live="assertive">

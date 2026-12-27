@@ -1,4 +1,9 @@
-import { getAvatar, POINTS_PER_CORRECT_GUESS, REVEAL_FLIP_DELAY_MS } from '../constants.js';
+import {
+  getAvatar,
+  getBasePointsForRound,
+  isFinalRound,
+  REVEAL_FLIP_DELAY_MS
+} from '../constants.js';
 import {
   fetchRoundAnswers,
   fetchRoundAuthors,
@@ -7,13 +12,28 @@ import {
 import { advanceRevealStep, endGameEarly } from '../host.js';
 import { t } from '../i18n.js';
 import { createArrowRightIcon } from '../icons.js';
+import { setMusicCategory } from '../music.js';
 import { computeRevealState } from '../scoring.js';
-import { playFlip, playPoint, playPop, playRevealDrumroll } from '../sound.js';
+import {
+  playAllWinners,
+  playCardMiss,
+  playCardWin,
+  playFlip,
+  playPoint,
+  playPop,
+  playRankDown,
+  playRankUp,
+  playRevealDrumroll,
+  playSpeedBonus,
+  playZeroWinners
+} from '../sound.js';
 import { isHost, state } from '../state.js';
 import {
   clearNode,
   createAvatarBadge,
+  createFinalMultiplierPill,
   createPlayerTag,
+  createPromptAuthorBadge,
   el,
   rankPlayersByScore,
   setPromptText,
@@ -25,16 +45,25 @@ export function mountRevealView(container) {
   clearNode(container);
 
   const round = state.room.round;
+  const finalRound = isFinalRound(round, state.room.totalRounds);
   let destroyed = false;
   let lastRenderedIndex = -1;
   let flipTimer = null;
   let scoreTimer = null;
+  let speedSoundTimer = null;
   let reorderTimer = null;
   let reorderCleanupTimer = null;
+  let secondarySlideTimer = null;
   let cancelDrumroll = null;
   let advancing = false;
 
   const phasePill = el('span', { className: 'phase-pill' }, t('reveal.pill', { round }));
+  const pillsGroup = el(
+    'div',
+    { className: 'phase-pills-group' },
+    phasePill,
+    finalRound ? createFinalMultiplierPill() : null
+  );
   const headerNextMount = el('div', { className: 'phase-header__action' });
   const stageMount = el('div', { className: 'stack stack--md' });
   const hostControlsMount = el('div', { className: 'host-controls' });
@@ -42,7 +71,7 @@ export function mountRevealView(container) {
   const root = el(
     'section',
     { className: 'view-enter stack stack--md' },
-    el('div', { className: 'phase-header phase-header--row' }, phasePill, headerNextMount),
+    el('div', { className: 'phase-header phase-header--row' }, pillsGroup, headerNextMount),
     stageMount,
     hostControlsMount
   );
@@ -58,6 +87,10 @@ export function mountRevealView(container) {
       clearTimeout(scoreTimer);
       scoreTimer = null;
     }
+    if (speedSoundTimer !== null) {
+      clearTimeout(speedSoundTimer);
+      speedSoundTimer = null;
+    }
     if (reorderTimer !== null) {
       clearTimeout(reorderTimer);
       reorderTimer = null;
@@ -65,6 +98,10 @@ export function mountRevealView(container) {
     if (reorderCleanupTimer !== null) {
       clearTimeout(reorderCleanupTimer);
       reorderCleanupTimer = null;
+    }
+    if (secondarySlideTimer !== null) {
+      clearTimeout(secondarySlideTimer);
+      secondarySlideTimer = null;
     }
     if (cancelDrumroll) {
       cancelDrumroll();
@@ -80,7 +117,8 @@ export function mountRevealView(container) {
       order: room.order || [],
       players: state.players,
       roomScores: room.scores || {},
-      revealIndex
+      revealIndex,
+      basePointsPerMatch: getBasePointsForRound(room.round, room.totalRounds)
     });
   }
 
@@ -164,6 +202,7 @@ export function mountRevealView(container) {
 
   function renderScoreboardStep(scoring, noAnswersThisRound) {
     clearStepTimers();
+    setMusicCategory('partial');
     const room = state.room;
     phasePill.textContent = t('reveal.scoreboardPill', { round: room.round, total: room.totalRounds });
 
@@ -248,6 +287,14 @@ export function mountRevealView(container) {
 
     renderHostControls(true);
 
+    const anySpeedBonus = Array.from(scoring.speedBonusByUid.values()).some((v) => v > 0);
+    if (anySpeedBonus) {
+      speedSoundTimer = window.setTimeout(() => {
+        speedSoundTimer = null;
+        if (!destroyed) playSpeedBonus();
+      }, 240);
+    }
+
     if (hasPositionChange) {
       const prevIndexByUid = new Map(prevRanked.map((entry, idx) => [entry.player.uid, idx]));
 
@@ -264,7 +311,11 @@ export function mountRevealView(container) {
 
         // 2) Update ranks/scores and reorder rows in the DOM to new standings.
         const moved = [];
-        nextRanked.forEach(({ player: p, score, rank }, nextIdx) => {
+        let myDirection = 0; // -1 = climbed, +1 = dropped, 0 = unchanged
+        let anyClimbed = false;
+        let anyDropped = false;
+
+        nextRanked.forEach(({ player: p, score, rank }) => {
           const refs = rowRefsByUid.get(p.uid);
           if (!refs) return;
           refs.rankEl.textContent = `#${rank}`;
@@ -283,7 +334,14 @@ export function mountRevealView(container) {
           if (Math.abs(dy) < 1) return;
 
           const prevIdx = prevIndexByUid.get(p.uid) ?? nextIdx;
-          const directionClass = nextIdx < prevIdx ? 'is-climbing' : 'is-dropping';
+          const climbed = nextIdx < prevIdx;
+          if (climbed) anyClimbed = true;
+          else anyDropped = true;
+          if (p.uid === state.uid) {
+            myDirection = climbed ? -1 : 1;
+          }
+
+          const directionClass = climbed ? 'is-climbing' : 'is-dropping';
           refs.row.classList.add(directionClass);
           refs.row.style.transition = 'none';
           refs.row.style.transform = `translateY(${dy}px)`;
@@ -295,10 +353,26 @@ export function mountRevealView(container) {
         // Force layout so inverted transforms commit before starting transition.
         board.getBoundingClientRect();
 
-        // 4) Play smooth slide into final positions.
+        // 4) Play smooth slide into final positions + rank slide SFX.
         for (const { row } of moved) {
           row.style.transition = 'transform 0.68s cubic-bezier(0.22, 1, 0.36, 1)';
           row.style.transform = 'translateY(0)';
+        }
+
+        if (myDirection < 0) {
+          playRankUp();
+        } else if (myDirection > 0) {
+          playRankDown();
+        } else if (anyClimbed && anyDropped) {
+          playRankUp();
+          secondarySlideTimer = window.setTimeout(() => {
+            secondarySlideTimer = null;
+            if (!destroyed) playRankDown();
+          }, 190);
+        } else if (anyClimbed) {
+          playRankUp();
+        } else if (anyDropped) {
+          playRankDown();
         }
 
         reorderCleanupTimer = window.setTimeout(() => {
@@ -315,7 +389,9 @@ export function mountRevealView(container) {
   }
 
   function renderCardStep(revealIndex, scoring) {
+    setMusicCategory(null);
     const room = state.room;
+    const basePts = getBasePointsForRound(room.round, room.totalRounds);
     const order = room.order || [];
     const ansId = order[revealIndex];
     const answer = state.roundData.answersById.get(ansId);
@@ -390,7 +466,7 @@ export function mountRevealView(container) {
             el('span', { className: 'guess-result__name' }, p.name)
           ),
           isRight
-            ? el('span', { className: 'result-badge result-badge--correct' }, t('reveal.correctPts', { pts: POINTS_PER_CORRECT_GUESS }))
+            ? el('span', { className: 'result-badge result-badge--correct' }, t('reveal.correctPts', { pts: basePts }))
             : el(
                 'span',
                 { className: 'result-badge result-badge--wrong' },
@@ -411,18 +487,22 @@ export function mountRevealView(container) {
         : el('p', { className: 'muted-note' }, t('reveal.noGuesses'))
     );
 
+    const promptAuthorBadge = createPromptAuthorBadge(room.promptAuthor, state.playersByUid);
     stageMount.appendChild(
       el(
         'div',
         { className: 'prompt-mini' },
         el('span', { className: 'prompt-mini__label' }, t('guessing.promptPrefix')),
-        setPromptText(el('span'), room.prompt || '')
+        setPromptText(el('span'), room.prompt || ''),
+        promptAuthorBadge
       )
     );
     stageMount.appendChild(flipCard);
     stageMount.appendChild(breakdownPanel);
 
     renderHostControls(false);
+
+    const eligibleGuessers = state.players.filter((p) => p.uid !== authorUid).length;
 
     clearStepTimers();
     cancelDrumroll = playRevealDrumroll(Math.max(500, REVEAL_FLIP_DELAY_MS - 100));
@@ -434,12 +514,20 @@ export function mountRevealView(container) {
       breakdownPanel.classList.remove('is-hidden-until-flip');
       playFlip();
 
-      if (winnersSet.size > 0) {
-        scoreTimer = window.setTimeout(() => {
-          if (destroyed) return;
+      scoreTimer = window.setTimeout(() => {
+        if (destroyed) return;
+        if (eligibleGuessers > 0 && winnersSet.size === 0) {
+          playZeroWinners();
+        } else if (eligibleGuessers > 0 && winnersSet.size >= eligibleGuessers) {
+          playAllWinners();
+        } else if (winnersSet.has(state.uid)) {
+          playCardWin();
+        } else if (state.uid !== authorUid) {
+          playCardMiss();
+        } else if (winnersSet.size > 0) {
           playPoint();
-        }, 420);
-      }
+        }
+      }, 420);
     }, REVEAL_FLIP_DELAY_MS);
   }
 

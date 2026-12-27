@@ -1,4 +1,4 @@
-import { getAvatar } from '../constants.js';
+import { getAvatar, isFinalRound, URGENCY_WARNING_SECONDS } from '../constants.js';
 import {
   fetchOwnAuthorDoc,
   fetchOwnGuessDoc,
@@ -9,14 +9,27 @@ import {
 import { advanceFromGuessing, endGameEarly } from '../host.js';
 import { t } from '../i18n.js';
 import { createLockedGuessesIcon } from '../icons.js';
-import { playBuzzer, playPop, playSubmit, playTick } from '../sound.js';
+import {
+  playAllMatched,
+  playAssign,
+  playBuzzer,
+  playCountdownTick,
+  playPhaseStart,
+  playPlayerDone,
+  playPop,
+  playSubmit,
+  playUnassign
+} from '../sound.js';
 import { isHost, state } from '../state.js';
 import {
   clearNode,
   createAvatarBadge,
+  createFinalMultiplierPill,
+  createPromptAuthorBadge,
   createTimerBar,
   el,
   setPromptText,
+  setUrgencyLevel,
   showConfirmModal,
   showToast
 } from '../ui.js';
@@ -26,22 +39,33 @@ export function mountGuessingView(container) {
 
   const room = state.room;
   const round = room.round;
+  const finalRound = isFinalRound(round, room.totalRounds);
   let destroyed = false;
   let submitting = false;
   let lastTickSec = null;
   let buzzerPlayed = false;
+  let prevSubmittedCount = typeof room.submittedCount === 'number' ? room.submittedCount : 0;
+
+  playPhaseStart();
 
   // Map<answerId, guessedUid>
   const assignments = new Map();
   let selectedAnswerId = null;
 
   const timer = createTimerBar();
-  const roundPill = el('span', { className: 'phase-pill' }, t('guessing.pill', { round }));
+  const roundPill = el(
+    'div',
+    { className: 'phase-pills-group' },
+    el('span', { className: 'phase-pill' }, t('guessing.pill', { round })),
+    finalRound ? createFinalMultiplierPill() : null
+  );
+  const promptAuthorBadge = createPromptAuthorBadge(room.promptAuthor, state.playersByUid);
   const promptBanner = el(
     'div',
     { className: 'prompt-mini' },
     el('span', { className: 'prompt-mini__label' }, t('guessing.promptPrefix')),
-    setPromptText(el('span'), room.prompt || '')
+    setPromptText(el('span'), room.prompt || ''),
+    promptAuthorBadge
   );
 
   const bodyMount = el('div', { className: 'stack stack--md' });
@@ -243,7 +267,7 @@ export function mountGuessingView(container) {
             'aria-label': t('guessing.removeAria', { name: assignedPlayer.name, num: idx + 1 }),
             onClick: (e) => {
               e.stopPropagation();
-              playPop();
+              playUnassign();
               assignments.delete(ans.id);
               selectedAnswerId = ans.id;
               renderBody();
@@ -338,8 +362,12 @@ export function mountGuessingView(container) {
                 showToast(t('guessing.reassignToast'), 'info');
                 return;
               }
-              playPop();
               assignments.set(selectedAnswerId, p.uid);
+              if (assignments.size >= requiredMatches) {
+                playAllMatched();
+              } else {
+                playAssign();
+              }
               pickNextUnassigned(assignable);
               renderBody();
             }
@@ -387,6 +415,8 @@ export function mountGuessingView(container) {
               guesses: guessesObj
             });
             state.roundData.myGuessSubmitted = true;
+            prevSubmittedCount = Math.max(prevSubmittedCount, getSubmittedCount());
+            setUrgencyLevel('none');
             playSubmit();
             renderBody();
           } catch (err) {
@@ -450,12 +480,21 @@ export function mountGuessingView(container) {
     if (endsAtMs === null) return;
     const remainingMs = endsAtMs - Date.now();
     const secs = timer.update(remainingMs, r.phaseDuration);
+    const unsubmitted = !state.roundData.myGuessSubmitted;
 
-    if (secs <= 5 && secs > 0 && secs !== lastTickSec) {
-      lastTickSec = secs;
-      playTick(true);
-    } else if (secs === 0 && !buzzerPlayed) {
+    if (unsubmitted && secs <= URGENCY_WARNING_SECONDS && secs > 0) {
+      setUrgencyLevel(secs <= 5 ? 'critical' : 'warn');
+      if (secs !== lastTickSec) {
+        lastTickSec = secs;
+        playCountdownTick(secs);
+      }
+    } else {
+      setUrgencyLevel('none');
+    }
+
+    if (secs === 0 && !buzzerPlayed) {
       buzzerPlayed = true;
+      setUrgencyLevel('none');
       playBuzzer();
     }
   }
@@ -467,6 +506,14 @@ export function mountGuessingView(container) {
 
   return {
     update(reason) {
+      const nextCount = getSubmittedCount();
+      if (nextCount > prevSubmittedCount) {
+        prevSubmittedCount = nextCount;
+        playPlayerDone();
+      }
+      if (state.roundData.myGuessSubmitted) {
+        setUrgencyLevel('none');
+      }
       if (
         (reason === 'host-counts' || reason === 'room') &&
         !state.roundData.myGuessSubmitted &&
@@ -480,6 +527,7 @@ export function mountGuessingView(container) {
     destroy() {
       destroyed = true;
       clearInterval(intervalId);
+      setUrgencyLevel('none');
     }
   };
 }

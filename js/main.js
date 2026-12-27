@@ -1,6 +1,7 @@
 import { firebaseConfig } from '../firebase-config.js';
 import { HOST_HANDOVER_DELAY_MS, PREVIEW_ANIMATION_IDS, timestampToMillis } from './constants.js';
 import { getActiveLanguage, t } from './i18n.js';
+import { setMusicCategory } from './music.js';
 import { isMuted, playPop, toggleMute } from './sound.js';
 import {
   followNextRoom,
@@ -14,7 +15,7 @@ import {
   subscribeState,
   tryAutoReconnect
 } from './state.js';
-import { clearNode, el, showHelpModal, showToast } from './ui.js';
+import { clearNode, el, setUrgencyLevel, showHelpModal, showToast } from './ui.js';
 import { mountLandingView } from './views/landing.js';
 
 const appEl = document.getElementById('app');
@@ -31,6 +32,7 @@ const brandTextEl = document.getElementById('brand-text');
 
 const viewLoaders = {
   lobby: () => import('./views/lobby.js'),
+  prompting: () => import('./views/prompting.js'),
   answering: () => import('./views/answering.js'),
   guessing: () => import('./views/guessing.js'),
   reveal: () => import('./views/reveal.js'),
@@ -236,6 +238,31 @@ function updateTopbar() {
   }
 }
 
+function syncMusicForState(previewIdx) {
+  if (previewIdx !== null || !state.room) {
+    setMusicCategory(null);
+    return;
+  }
+  const room = state.room;
+  const phase = room.phase;
+  if (phase === 'lobby') {
+    setMusicCategory('lobby');
+  } else if (phase === 'prompting' || phase === 'answering') {
+    setMusicCategory('writing');
+  } else if (phase === 'guessing') {
+    setMusicCategory('guessing');
+  } else if (phase === 'reveal') {
+    const order = room.order || [];
+    const idx = room.revealIndex || 0;
+    const isScoreboardStep = order.length === 0 || idx >= order.length;
+    setMusicCategory(isScoreboardStep ? 'partial' : null);
+  } else if (phase === 'final') {
+    setMusicCategory('final');
+  } else {
+    setMusicCategory(null);
+  }
+}
+
 function renderCurrentView(reason = 'update') {
   const lang = getActiveLanguage();
   const langChanged = lang !== activeViewLang;
@@ -249,6 +276,7 @@ function renderCurrentView(reason = 'update') {
 
   // Hidden animation preview route (works offline without Firebase or a room).
   const previewIdx = getAnimationPreviewIndex();
+  syncMusicForState(previewIdx);
   if (previewIdx !== null) {
     const nextKey = `preview:${previewIdx}`;
     if (!langChanged && ((nextKey === activeViewKey && activeView) || nextKey === pendingViewKey)) {
@@ -297,6 +325,7 @@ function renderCurrentView(reason = 'update') {
 
   renderSeq += 1;
   pendingViewKey = '';
+  setUrgencyLevel('none');
   if (activeView && typeof activeView.destroy === 'function') {
     activeView.destroy();
   }
@@ -320,6 +349,10 @@ function renderCurrentView(reason = 'update') {
       loadingText: t('app.joiningRoom', { code: state.roomCode }),
       prefetchNext: ['answering']
     });
+  } else if (phase === 'prompting') {
+    mountLazyView('prompting', (mod) => mod.mountPromptingView(appEl), nextKey, {
+      prefetchNext: ['answering']
+    });
   } else if (phase === 'answering') {
     mountLazyView('answering', (mod) => mod.mountAnsweringView(appEl), nextKey, {
       prefetchNext: ['guessing']
@@ -330,7 +363,7 @@ function renderCurrentView(reason = 'update') {
     });
   } else if (phase === 'reveal') {
     mountLazyView('reveal', (mod) => mod.mountRevealView(appEl), nextKey, {
-      prefetchNext: ['awards', 'final']
+      prefetchNext: ['prompting', 'awards', 'final']
     });
   } else if (phase === 'awards') {
     mountLazyView('awards', (mod) => mod.mountAwardsView(appEl), nextKey, {

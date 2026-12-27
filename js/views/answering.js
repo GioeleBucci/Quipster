@@ -1,4 +1,4 @@
-import { MAX_ANSWER_LENGTH } from '../constants.js';
+import { isFinalRound, MAX_ANSWER_LENGTH, URGENCY_WARNING_SECONDS } from '../constants.js';
 import {
   fetchOwnAuthorDoc,
   submitAnswerBatch,
@@ -7,14 +7,25 @@ import {
 import { advanceFromAnswering, endGameEarly } from '../host.js';
 import { t } from '../i18n.js';
 import { createSubmittedIcon } from '../icons.js';
-import { playBuzzer, playPop, playSubmit, playTick } from '../sound.js';
+import {
+  playBuzzer,
+  playCountdownTick,
+  playFinalRoundHype,
+  playPhaseStart,
+  playPlayerDone,
+  playPop,
+  playSubmit
+} from '../sound.js';
 import { isHost, state } from '../state.js';
 import {
   clearNode,
+  createFinalMultiplierPill,
+  createPromptAuthorBadge,
   createTimerBar,
   el,
   sanitizeAnswerText,
   setPromptText,
+  setUrgencyLevel,
   showConfirmModal,
   showToast
 } from '../ui.js';
@@ -24,18 +35,32 @@ export function mountAnsweringView(container) {
 
   const room = state.room;
   const round = room.round;
+  const finalRound = isFinalRound(round, room.totalRounds);
   let submitting = false;
   let lastTickSec = null;
   let buzzerPlayed = false;
+  let prevSubmittedCount = typeof room.submittedCount === 'number' ? room.submittedCount : 0;
+
+  if (finalRound && !room.promptAuthor) {
+    playFinalRoundHype();
+  } else {
+    playPhaseStart();
+  }
 
   const timer = createTimerBar();
 
   const roundPill = el(
-    'span',
-    { className: 'phase-pill' },
-    t('answering.pill', { round, total: room.totalRounds })
+    'div',
+    { className: 'phase-pills-group' },
+    el(
+      'span',
+      { className: 'phase-pill' },
+      t('answering.pill', { round, total: room.totalRounds })
+    ),
+    finalRound ? createFinalMultiplierPill() : null
   );
   const promptText = setPromptText(el('h1', { className: 'prompt-card__text' }), room.prompt || '');
+  const promptAuthorMount = el('div', { className: 'prompt-card__author' });
 
   const textarea = el('textarea', {
     id: 'answer-input',
@@ -96,6 +121,8 @@ export function mountAnsweringView(container) {
           });
           state.roundData.myAnswerSubmitted = true;
           state.roundData.myAnswerId = answerId;
+          prevSubmittedCount = Math.max(prevSubmittedCount, getSubmittedCount());
+          setUrgencyLevel('none');
           playSubmit();
           renderBody();
         } catch (err) {
@@ -140,7 +167,8 @@ export function mountAnsweringView(container) {
       'div',
       { className: 'prompt-card' },
       el('span', { className: 'prompt-card__label' }, t('answering.promptLabel')),
-      promptText
+      promptText,
+      promptAuthorMount
     ),
     formWrap,
     submittedWrap,
@@ -228,10 +256,18 @@ export function mountAnsweringView(container) {
     );
   }
 
+  function renderPromptAuthor() {
+    clearNode(promptAuthorMount);
+    const badge = createPromptAuthorBadge(state.room?.promptAuthor, state.playersByUid);
+    if (badge) promptAuthorMount.appendChild(badge);
+  }
+
   function renderBody() {
     const done = state.roundData.myAnswerSubmitted;
+    if (done) setUrgencyLevel('none');
     formWrap.classList.toggle('hidden', done);
     submittedWrap.classList.toggle('hidden', !done);
+    renderPromptAuthor();
     renderWaitingMessage();
     renderHostControls();
   }
@@ -256,12 +292,21 @@ export function mountAnsweringView(container) {
     if (endsAtMs === null) return;
     const remainingMs = endsAtMs - Date.now();
     const secs = timer.update(remainingMs, r.phaseDuration);
+    const unsubmitted = !state.roundData.myAnswerSubmitted;
 
-    if (secs <= 5 && secs > 0 && secs !== lastTickSec) {
-      lastTickSec = secs;
-      playTick(true);
-    } else if (secs === 0 && !buzzerPlayed) {
+    if (unsubmitted && secs <= URGENCY_WARNING_SECONDS && secs > 0) {
+      setUrgencyLevel(secs <= 5 ? 'critical' : 'warn');
+      if (secs !== lastTickSec) {
+        lastTickSec = secs;
+        playCountdownTick(secs);
+      }
+    } else {
+      setUrgencyLevel('none');
+    }
+
+    if (secs === 0 && !buzzerPlayed) {
       buzzerPlayed = true;
+      setUrgencyLevel('none');
       playBuzzer();
     }
   }
@@ -274,11 +319,17 @@ export function mountAnsweringView(container) {
     update() {
       if (state.room) {
         setPromptText(promptText, state.room.prompt || '');
+        const nextCount = getSubmittedCount();
+        if (nextCount > prevSubmittedCount) {
+          prevSubmittedCount = nextCount;
+          playPlayerDone();
+        }
       }
       renderBody();
     },
     destroy() {
       clearInterval(intervalId);
+      setUrgencyLevel('none');
     }
   };
 }
