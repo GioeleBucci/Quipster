@@ -13,7 +13,7 @@
   <link rel="preconnect" href="https://identitytoolkit.googleapis.com" crossorigin>
   <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Lilita+One&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=9">
+  <link rel="stylesheet" href="style.css?v=10">
   <link rel="modulepreload" href="js/constants.js">
   <link rel="modulepreload" href="js/i18n.js">
   <link rel="modulepreload" href="js/sound.js">
@@ -64,6 +64,25 @@
       <span id="room-pill" class="room-pill hidden" aria-label="Codice stanza attuale"></span>
       <button id="help-toggle" type="button" class="icon-btn icon-btn--help" aria-label="Come si gioca" title="Come si gioca">
         <span aria-hidden="true">?</span>
+      </button>
+      <button id="music-toggle" type="button" class="icon-btn icon-btn--music" aria-label="Disattiva musica" aria-pressed="false" title="Attiva/disattiva musica">
+        <svg id="music-icon" class="sound-svg" viewBox="0 0 40 40" aria-hidden="true" focusable="false">
+          <g class="music-svg__notes">
+            <path d="M 14.5 11 V 27.5" fill="none" stroke="#120829" stroke-width="5.2" stroke-linecap="round"/>
+            <path d="M 14.5 11 V 27.5" fill="none" stroke="#fff9eb" stroke-width="2.1" stroke-linecap="round"/>
+            <path d="M 29.5 8.2 V 24.5" fill="none" stroke="#120829" stroke-width="5.2" stroke-linecap="round"/>
+            <path d="M 29.5 8.2 V 24.5" fill="none" stroke="#fff9eb" stroke-width="2.1" stroke-linecap="round"/>
+            <path class="music-svg__beam" d="M 14.2 10.6 L 29.8 7.6 V 13.4 L 14.2 16.4 Z" fill="#fff9eb" stroke="#120829" stroke-width="2.6" stroke-linejoin="round"/>
+            <ellipse cx="11.4" cy="28.2" rx="4.7" ry="3.6" transform="rotate(-18 11.4 28.2)" fill="#fff9eb" stroke="#120829" stroke-width="2.6"/>
+            <ellipse cx="26.4" cy="25.2" rx="4.7" ry="3.6" transform="rotate(-18 26.4 25.2)" fill="#fff9eb" stroke="#120829" stroke-width="2.6"/>
+          </g>
+          <g class="sound-svg__no">
+            <circle cx="20" cy="20" r="15" fill="none" stroke="#120829" stroke-width="6"/>
+            <line x1="9.4" y1="9.4" x2="30.6" y2="30.6" stroke="#120829" stroke-width="6" stroke-linecap="round"/>
+            <circle cx="20" cy="20" r="15" fill="none" stroke="#ff445a" stroke-width="3.3"/>
+            <line x1="9.4" y1="9.4" x2="30.6" y2="30.6" stroke="#ff445a" stroke-width="3.3" stroke-linecap="round"/>
+          </g>
+        </svg>
       </button>
       <button id="sound-toggle" type="button" class="icon-btn icon-btn--sound" aria-label="Disattiva effetti sonori" aria-pressed="false" title="Attiva/disattiva effetti sonori">
         <svg id="sound-icon" class="sound-svg" viewBox="0 0 40 40" aria-hidden="true" focusable="false">

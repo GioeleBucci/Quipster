@@ -1,9 +1,13 @@
-import { isMuted, onMuteChange } from './sound.js';
+import { STORAGE_KEYS } from './constants.js';
 
 const MANIFEST_URL = 'music/manifest.json';
 const TARGET_VOLUME = 0.26;
 const FADE_DURATION_MS = 450;
 const FADE_STEP_MS = 30;
+
+let musicMuted =
+  typeof localStorage !== 'undefined' &&
+  localStorage.getItem(STORAGE_KEYS.MUSIC_MUTED) === 'true';
 
 let manifestPromise = null;
 let manifestData = null;
@@ -163,8 +167,8 @@ function ensureGestureUnlock() {
   if (gestureHooked) return;
   gestureHooked = true;
   const unlock = (event) => {
-    if (!pendingPlayOnGesture || isMuted()) return;
-    if (event?.target?.closest?.('#sound-toggle')) return;
+    if (!pendingPlayOnGesture || musicMuted) return;
+    if (event?.target?.closest?.('#music-toggle')) return;
     pendingPlayOnGesture = false;
 
     const audio = activeAudio;
@@ -178,7 +182,7 @@ function ensureGestureUnlock() {
             if (
               activeAudio !== audio ||
               !liveAudios.has(audio) ||
-              isMuted() ||
+              musicMuted ||
               desiredCategory !== targetCategory
             ) {
               killAudio(audio);
@@ -190,7 +194,7 @@ function ensureGestureUnlock() {
             if (
               activeAudio === audio &&
               liveAudios.has(audio) &&
-              !isMuted() &&
+              !musicMuted &&
               desiredCategory === targetCategory
             ) {
               pendingPlayOnGesture = true;
@@ -208,7 +212,7 @@ function ensureGestureUnlock() {
 }
 
 function startTrackForCategory(category, tracks, seq) {
-  if (seq !== switchSeq || desiredCategory !== category || isMuted()) return;
+  if (seq !== switchSeq || desiredCategory !== category || musicMuted) return;
 
   // Invariant: guarantee no other track can ever remain playing alongside the new one.
   for (const existing of Array.from(liveAudios)) {
@@ -230,7 +234,7 @@ function startTrackForCategory(category, tracks, seq) {
   liveAudios.add(audio);
 
   audio.onended = () => {
-    if (activeAudio !== audio || !liveAudios.has(audio) || desiredCategory !== category || isMuted()) {
+    if (activeAudio !== audio || !liveAudios.has(audio) || desiredCategory !== category || musicMuted) {
       killAudio(audio);
       return;
     }
@@ -257,7 +261,7 @@ function startTrackForCategory(category, tracks, seq) {
         if (
           activeAudio !== audio ||
           !liveAudios.has(audio) ||
-          isMuted() ||
+          musicMuted ||
           desiredCategory !== category
         ) {
           killAudio(audio);
@@ -271,7 +275,7 @@ function startTrackForCategory(category, tracks, seq) {
         if (
           activeAudio !== audio ||
           !liveAudios.has(audio) ||
-          isMuted() ||
+          musicMuted ||
           desiredCategory !== category
         ) {
           killAudio(audio);
@@ -282,12 +286,34 @@ function startTrackForCategory(category, tracks, seq) {
         ensureGestureUnlock();
       });
   } else {
-    if (activeAudio !== audio || !liveAudios.has(audio) || isMuted()) {
+    if (activeAudio !== audio || !liveAudios.has(audio) || musicMuted) {
       killAudio(audio);
       return;
     }
     fadeAudioVolume(audio, 0, TARGET_VOLUME, FADE_DURATION_MS);
   }
+}
+
+export function isMusicMuted() {
+  return musicMuted;
+}
+
+export function setMusicMuted(next) {
+  musicMuted = Boolean(next);
+  if (typeof localStorage !== 'undefined') {
+    localStorage.setItem(STORAGE_KEYS.MUSIC_MUTED, String(musicMuted));
+  }
+  if (musicMuted) {
+    switchSeq += 1;
+    killAllAudio();
+  } else if (desiredCategory) {
+    setMusicCategory(desiredCategory);
+  }
+  return musicMuted;
+}
+
+export function toggleMusicMute() {
+  return setMusicMuted(!musicMuted);
 }
 
 /**
@@ -310,7 +336,7 @@ export async function setMusicCategory(category) {
 
   desiredCategory = next;
 
-  if (isMuted()) {
+  if (musicMuted) {
     switchingToCategory = null;
     switchSeq += 1;
     killAllAudio();
@@ -329,7 +355,7 @@ export async function setMusicCategory(category) {
             if (
               activeAudio !== audio ||
               !liveAudios.has(audio) ||
-              isMuted() ||
+              musicMuted ||
               desiredCategory !== next
             ) {
               killAudio(audio);
@@ -338,7 +364,7 @@ export async function setMusicCategory(category) {
             fadeAudioVolume(audio, audio.volume, TARGET_VOLUME, FADE_DURATION_MS);
           })
           .catch(() => {
-            if (activeAudio === audio && liveAudios.has(audio) && !isMuted() && desiredCategory === next) {
+            if (activeAudio === audio && liveAudios.has(audio) && !musicMuted && desiredCategory === next) {
               pendingPlayOnGesture = true;
               ensureGestureUnlock();
             }
@@ -358,7 +384,7 @@ export async function setMusicCategory(category) {
   switchingToCategory = next;
   const seq = ++switchSeq;
   const manifest = await loadManifest();
-  if (seq !== switchSeq || desiredCategory !== next || isMuted()) return;
+  if (seq !== switchSeq || desiredCategory !== next || musicMuted) return;
 
   const tracks = Array.isArray(manifest[next]) ? manifest[next] : [];
   if (tracks.length === 0) {
@@ -368,18 +394,8 @@ export async function setMusicCategory(category) {
   }
 
   fadeOutLiveAudios(Math.round(FADE_DURATION_MS * 0.7), () => {
-    if (seq === switchSeq && desiredCategory === next && !isMuted()) {
+    if (seq === switchSeq && desiredCategory === next && !musicMuted) {
       startTrackForCategory(next, tracks, seq);
     }
   });
 }
-
-// Keep background music strictly synced with the single top-bar sound toggle.
-onMuteChange((muted) => {
-  if (muted) {
-    switchSeq += 1;
-    killAllAudio();
-  } else if (desiredCategory) {
-    setMusicCategory(desiredCategory);
-  }
-});

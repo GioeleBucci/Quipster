@@ -1,7 +1,7 @@
 import { firebaseConfig } from '../firebase-config.js';
 import { HOST_HANDOVER_DELAY_MS, PREVIEW_ANIMATION_IDS, timestampToMillis } from './constants.js';
 import { getActiveLanguage, t } from './i18n.js';
-import { setMusicCategory } from './music.js';
+import { isMusicMuted, setMusicCategory, toggleMusicMute } from './music.js';
 import { isMuted, playPop, toggleMute } from './sound.js';
 import {
   followNextRoom,
@@ -21,6 +21,7 @@ import { mountLandingView } from './views/landing.js';
 const appEl = document.getElementById('app');
 const roomPillEl = document.getElementById('room-pill');
 const helpToggleEl = document.getElementById('help-toggle');
+const musicToggleEl = document.getElementById('music-toggle');
 const soundToggleEl = document.getElementById('sound-toggle');
 const offlineBannerEl = document.getElementById('offline-banner');
 const offlineBannerTextEl = document.getElementById('offline-banner-text');
@@ -176,6 +177,15 @@ function handleRoomError(message) {
   showToast(message || t('app.connectionIssue'), 'error', 4500);
 }
 
+function updateMusicButton() {
+  if (!musicToggleEl) return;
+  const muted = isMusicMuted();
+  musicToggleEl.classList.toggle('is-muted', muted);
+  musicToggleEl.setAttribute('aria-pressed', String(muted));
+  musicToggleEl.setAttribute('aria-label', muted ? t('app.unmuteMusic') : t('app.muteMusic'));
+  musicToggleEl.setAttribute('title', t('app.toggleMusic'));
+}
+
 function updateSoundButton() {
   const muted = isMuted();
   soundToggleEl.classList.toggle('is-muted', muted);
@@ -197,6 +207,7 @@ function updateChromeLanguage() {
     helpToggleEl.setAttribute('aria-label', t('help.openAria'));
     helpToggleEl.setAttribute('title', t('help.openAria'));
   }
+  updateMusicButton();
   updateSoundButton();
 }
 
@@ -441,6 +452,14 @@ async function bootstrap() {
     helpToggleEl.addEventListener('click', () => {
       playPop();
       showHelpModal();
+    });
+  }
+
+  if (musicToggleEl) {
+    musicToggleEl.addEventListener('click', () => {
+      toggleMusicMute();
+      updateMusicButton();
+      playPop();
     });
   }
 

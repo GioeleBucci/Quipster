@@ -56,7 +56,8 @@ export const STORAGE_KEYS = {
   LAST_ROOM: 'wwt_last_room',
   PLAYER_NAME: 'wwt_player_name',
   PLAYER_AVATAR: 'wwt_player_avatar',
-  MUTED: 'wwt_muted'
+  MUTED: 'wwt_muted',
+  MUSIC_MUTED: 'wwt_music_muted'
 };
 
 export const AVATARS = [

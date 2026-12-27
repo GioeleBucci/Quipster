@@ -291,7 +291,9 @@ body {
 }
 
 .sound-svg__speaker,
-.sound-svg__waves {
+.sound-svg__waves,
+.music-svg__notes,
+.music-svg__beam {
   transition: opacity 0.16s ease;
 }
 
@@ -302,15 +304,18 @@ body {
   transition: opacity 0.16s ease, transform 0.2s var(--spring);
 }
 
-.icon-btn--sound.is-muted .sound-svg__speaker {
+.icon-btn--sound.is-muted .sound-svg__speaker,
+.icon-btn--music.is-muted .music-svg__notes {
   opacity: 0.72;
 }
 
-.icon-btn--sound.is-muted .sound-svg__waves {
-  opacity: 0.22;
+.icon-btn--sound.is-muted .sound-svg__waves,
+.icon-btn--music.is-muted .music-svg__beam {
+  opacity: 0.3;
 }
 
-.icon-btn--sound.is-muted .sound-svg__no {
+.icon-btn--sound.is-muted .sound-svg__no,
+.icon-btn--music.is-muted .sound-svg__no {
   opacity: 1;
   transform: scale(1);
 }
@@ -2280,6 +2285,44 @@ body {
   }
   .score-value {
     font-size: 1.28rem;
+  }
+}
+
+@media (max-width: 440px) {
+  .topbar {
+    padding: 10px 10px 4px;
+    gap: 5px;
+  }
+  .brand {
+    gap: 5px;
+    min-height: 40px;
+  }
+  .brand__badge {
+    width: 34px;
+    height: 34px;
+  }
+  .brand__text {
+    font-size: 0.94rem;
+  }
+  .topbar__actions {
+    gap: 5px;
+  }
+  .room-pill {
+    padding: 4px 8px;
+    font-size: 0.74rem;
+    letter-spacing: 0.03em;
+  }
+  .icon-btn {
+    min-width: 38px;
+    min-height: 38px;
+    border-radius: 11px;
+  }
+  .icon-btn--help {
+    font-size: 1.25rem;
+  }
+  .sound-svg {
+    width: 23px;
+    height: 23px;
   }
 }
 
