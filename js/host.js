@@ -3,6 +3,8 @@ import {
   DEFAULT_ANSWER_TIME,
   DEFAULT_GUESS_TIME,
   DEFAULT_LANGUAGE,
+  getBasePointsForRound,
+  isCustomPromptRound,
   MIN_PLAYERS
 } from './constants.js';
 import {
@@ -273,7 +275,7 @@ export function syncHostController() {
     return;
   }
 
-  if (room.phase === 'reveal' || room.phase === 'awards') {
+  if (room.phase === 'prompting' || room.phase === 'reveal' || room.phase === 'awards') {
     if (activeKey) clearHostSubscriptions();
     return;
   }
@@ -321,6 +323,7 @@ export async function startGame() {
         phase: 'answering',
         round: 1,
         prompt: chosen.text,
+        promptAuthor: null,
         usedPrompts: [chosen.index],
         order: [],
         revealIndex: 0,
@@ -381,8 +384,20 @@ export async function advanceFromAnswering() {
 /**
  * Pure deterministic round-point calculation (delegated to shared js/scoring.js).
  */
-export function computeRoundPoints(authors, guesses, validAnswerIds, playerCount = 0) {
-  return computeRoundScoring({ authors, guesses, validAnswerIds, playerCount }).totalEarnedByUid;
+export function computeRoundPoints(
+  authors,
+  guesses,
+  validAnswerIds,
+  playerCount = 0,
+  basePointsPerMatch
+) {
+  return computeRoundScoring({
+    authors,
+    guesses,
+    validAnswerIds,
+    playerCount,
+    basePointsPerMatch
+  }).totalEarnedByUid;
 }
 
 export async function advanceFromGuessing() {
@@ -401,7 +416,14 @@ export async function advanceFromGuessing() {
         return null;
       }
 
-      const earned = computeRoundPoints(authors, guesses, room.order || [], state.players.length);
+      const basePointsPerMatch = getBasePointsForRound(room.round, room.totalRounds);
+      const earned = computeRoundPoints(
+        authors,
+        guesses,
+        room.order || [],
+        state.players.length,
+        basePointsPerMatch
+      );
       const nextScores = { ...(room.scores || {}) };
       for (const p of state.players) {
         if (typeof nextScores[p.uid] !== 'number') nextScores[p.uid] = 0;
@@ -493,14 +515,92 @@ export async function advanceRevealStep() {
         };
       }
 
-      // Start next round.
+      // Start next round — either a Custom Prompt round or a normal random-prompt round.
+      const nextRound = room.round + 1;
+      if (isCustomPromptRound(nextRound, room.totalRounds)) {
+        return {
+          phase: 'prompting',
+          round: nextRound,
+          prompt: '',
+          promptAuthor: null,
+          order: [],
+          revealIndex: 0,
+          submittedCount: 0,
+          phaseDuration: 0,
+          phaseStartedAt: null,
+          phaseEndsAt: null
+        };
+      }
+
       const usedPrompts = Array.isArray(room.usedPrompts) ? room.usedPrompts : [];
       const chosen = pickUnusedPrompt(prompts, usedPrompts);
       const answerTime = room.settings?.answerTime || DEFAULT_ANSWER_TIME;
       return {
         phase: 'answering',
-        round: room.round + 1,
+        round: nextRound,
         prompt: chosen.text,
+        promptAuthor: null,
+        usedPrompts: [...usedPrompts, chosen.index],
+        order: [],
+        revealIndex: 0,
+        submittedCount: 0,
+        phaseDuration: answerTime,
+        phaseStartedAt: getServerTimestamp(),
+        phaseEndsAt: timestampAfterSeconds(answerTime)
+      };
+    });
+  });
+}
+
+export async function selectPromptAuthor(authorUid) {
+  if (!isHost() || !state.room || state.room.phase !== 'prompting' || !authorUid) return false;
+  const code = state.roomCode;
+  const round = state.room.round;
+
+  return withTransitionLock(`${code}:promptAuthor:${round}:${authorUid}`, async () => {
+    return runRoomTransaction(code, (room) => {
+      if (room.host !== state.uid || room.phase !== 'prompting' || room.round !== round) {
+        return null;
+      }
+      return { promptAuthor: authorUid };
+    });
+  });
+}
+
+export async function clearPromptAuthor() {
+  if (!isHost() || !state.room || state.room.phase !== 'prompting') return false;
+  const code = state.roomCode;
+  const round = state.room.round;
+
+  return withTransitionLock(`${code}:promptAuthorClear:${round}`, async () => {
+    return runRoomTransaction(code, (room) => {
+      if (room.host !== state.uid || room.phase !== 'prompting' || room.round !== round) {
+        return null;
+      }
+      return { promptAuthor: null };
+    });
+  });
+}
+
+export async function useRandomPromptInstead() {
+  if (!isHost() || !state.room || state.room.phase !== 'prompting') return false;
+  const code = state.roomCode;
+  const round = state.room.round;
+  const lang = normalizeLanguage(state.room.settings?.language);
+
+  return withTransitionLock(`${code}:randomPrompt:${round}`, async () => {
+    const prompts = await loadPrompts(lang);
+    return runRoomTransaction(code, (room) => {
+      if (room.host !== state.uid || room.phase !== 'prompting' || room.round !== round) {
+        return null;
+      }
+      const usedPrompts = Array.isArray(room.usedPrompts) ? room.usedPrompts : [];
+      const chosen = pickUnusedPrompt(prompts, usedPrompts);
+      const answerTime = room.settings?.answerTime || DEFAULT_ANSWER_TIME;
+      return {
+        phase: 'answering',
+        prompt: chosen.text,
+        promptAuthor: null,
         usedPrompts: [...usedPrompts, chosen.index],
         order: [],
         revealIndex: 0,

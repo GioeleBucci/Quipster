@@ -21,15 +21,27 @@ export function toMillis(ts) {
  * Pure deterministic round scoring (shared by host transaction & reveal view).
  *
  * Rules:
- * - Base: 100 pts per valid correct match (ignores self-answer/self-guess, each target used once).
+ * - Base: `basePointsPerMatch` pts per valid correct match (100 normally, 150 on the final round;
+ *   ignores self-answer/self-guess, each target used once).
  * - Speed rank: players with >= 1 correct match and a valid submittedAt timestamp are ranked
  *   fastest-first (1..N). Exact timestamp ties share the same competition rank (1, 1, 3).
- * - Speed bonus: out of N room players, rank r < N earns up to +30% of their base score
- *   scaled linearly down to 0% for last place (rank = N), rounded to the nearest 10:
+ * - Speed bonus: out of N room players, rank r < N earns up to +30 pts per correct match
+ *   scaled linearly down to 0 for last place (rank = N), rounded to the nearest 10:
  *     10 * Math.round((3 * correct * (N - rank)) / (N - 1))
+ *   The speed bonus is NOT affected by the final-round base multiplier.
  *   Pure nearest-10 rounding (no artificial floor). Timeouts & 0-correct get 0.
  */
-export function computeRoundScoring({ authors, guesses, validAnswerIds, playerCount }) {
+export function computeRoundScoring({
+  authors,
+  guesses,
+  validAnswerIds,
+  playerCount,
+  basePointsPerMatch = POINTS_PER_CORRECT_GUESS
+}) {
+  const safeBasePoints =
+    typeof basePointsPerMatch === 'number' && basePointsPerMatch > 0
+      ? basePointsPerMatch
+      : POINTS_PER_CORRECT_GUESS;
   const validSet = new Set(validAnswerIds || []);
   const authorByAnswer = new Map();
   for (const a of authors || []) {
@@ -76,7 +88,7 @@ export function computeRoundScoring({ authors, guesses, validAnswerIds, playerCo
     }
 
     correctByUid.set(guesserUid, correct);
-    baseByUid.set(guesserUid, correct * POINTS_PER_CORRECT_GUESS);
+    baseByUid.set(guesserUid, correct * safeBasePoints);
 
     const submittedAtMs = toMillis(gDoc.submittedAt);
     if (correct >= 1 && submittedAtMs !== null) {
@@ -130,14 +142,27 @@ export function computeRoundScoring({ authors, guesses, validAnswerIds, playerCo
 /**
  * Compute per-step reveal scores without spoiling unrevealed cards OR the round's speed bonuses.
  */
-export function computeRevealState({ authors, guesses, order, players, roomScores, revealIndex }) {
+export function computeRevealState({
+  authors,
+  guesses,
+  order,
+  players,
+  roomScores,
+  revealIndex,
+  basePointsPerMatch = POINTS_PER_CORRECT_GUESS
+}) {
+  const safeBasePoints =
+    typeof basePointsPerMatch === 'number' && basePointsPerMatch > 0
+      ? basePointsPerMatch
+      : POINTS_PER_CORRECT_GUESS;
   const safeOrder = Array.isArray(order) ? order : [];
   const playerList = Array.isArray(players) ? players : [];
   const scoring = computeRoundScoring({
     authors,
     guesses,
     validAnswerIds: safeOrder,
-    playerCount: playerList.length
+    playerCount: playerList.length,
+    basePointsPerMatch: safeBasePoints
   });
 
   const isScoreboardStep = safeOrder.length === 0 || revealIndex >= safeOrder.length;
@@ -153,12 +178,12 @@ export function computeRevealState({ authors, guesses, order, players, roomScore
         if (cardIdx > revealIndex) {
           unrevealedCardPoints.set(
             uid,
-            (unrevealedCardPoints.get(uid) || 0) + POINTS_PER_CORRECT_GUESS
+            (unrevealedCardPoints.get(uid) || 0) + safeBasePoints
           );
         } else if (cardIdx === revealIndex) {
           currentCardPoints.set(
             uid,
-            (currentCardPoints.get(uid) || 0) + POINTS_PER_CORRECT_GUESS
+            (currentCardPoints.get(uid) || 0) + safeBasePoints
           );
         }
       }

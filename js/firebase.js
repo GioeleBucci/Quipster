@@ -227,6 +227,7 @@ export async function createRoom({
     round: 0,
     totalRounds,
     prompt: '',
+    promptAuthor: null,
     usedPrompts: [],
     order: [],
     revealIndex: 0,
@@ -467,6 +468,29 @@ export async function runRoomTransaction(code, updater) {
     if (!patch) return false;
     tx.update(ref, patch);
     return true;
+  });
+}
+
+export async function submitCustomPrompt({ code, uid, round, prompt }) {
+  return runRoomTransaction(code, (room) => {
+    if (
+      room.phase !== 'prompting' ||
+      room.round !== round ||
+      room.promptAuthor !== uid
+    ) {
+      return null;
+    }
+    const answerTime = room.settings?.answerTime || DEFAULT_ANSWER_TIME;
+    return {
+      phase: 'answering',
+      prompt,
+      order: [],
+      revealIndex: 0,
+      submittedCount: 0,
+      phaseDuration: answerTime,
+      phaseStartedAt: serverTimestamp(),
+      phaseEndsAt: Timestamp.fromMillis(Date.now() + answerTime * 1000)
+    };
   });
 }
 

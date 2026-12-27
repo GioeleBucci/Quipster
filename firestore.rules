@@ -8,10 +8,11 @@ rules_version = '2';
 // Document ID: 4 uppercase letters (^[A-Z]{4}$)
 // Fields:
 //   - host: string (required, 1..128 chars) - UID of the current room host
-//   - phase: string (required, enum: lobby|answering|guessing|reveal|awards|final)
+//   - phase: string (required, enum: lobby|prompting|answering|guessing|reveal|awards|final)
 //   - round: int (required, 0..10) - current round number
 //   - totalRounds: int (required, 3..10) - configured total rounds
 //   - prompt: string (required, 0..300 chars) - current round prompt
+//   - promptAuthor: string|null (optional, 1..128 chars) - UID of the chosen custom prompt writer
 //   - usedPrompts: list (required, max 20 items) - prompt indices already used
 //   - order: list (required, max 16 items) - shuffled answer IDs for the round
 //   - revealIndex: int (required, 0..16) - current reveal step index
@@ -85,7 +86,7 @@ service cloud.firestore {
     }
 
     function validPhase(phase) {
-      return phase in ['lobby', 'answering', 'guessing', 'reveal', 'awards', 'final'];
+      return phase in ['lobby', 'prompting', 'answering', 'guessing', 'reveal', 'awards', 'final'];
     }
 
     function validSettings(settings) {
@@ -111,7 +112,7 @@ service cloud.firestore {
 
     function validRoomFields(data) {
       return data.keys().hasOnly([
-          'host', 'phase', 'round', 'totalRounds', 'prompt',
+          'host', 'phase', 'round', 'totalRounds', 'prompt', 'promptAuthor',
           'usedPrompts', 'order', 'revealIndex', 'phaseStartedAt', 'phaseEndsAt',
           'phaseDuration', 'scores', 'settings', 'nextRoom',
           'submittedCount', 'stats', 'awards', 'awardIndex'
@@ -126,6 +127,7 @@ service cloud.firestore {
         && data.round is int && data.round >= 0 && data.round <= 10
         && data.totalRounds is int && data.totalRounds >= 3 && data.totalRounds <= 10
         && data.prompt is string && data.prompt.size() <= 300
+        && (!('promptAuthor' in data) || data.promptAuthor == null || (data.promptAuthor is string && data.promptAuthor.size() >= 1 && data.promptAuthor.size() <= 128))
         && data.usedPrompts is list && data.usedPrompts.size() <= 20
         && data.order is list && data.order.size() <= 16
         && data.revealIndex is int && data.revealIndex >= 0 && data.revealIndex <= 16
@@ -173,13 +175,15 @@ service cloud.firestore {
         && request.resource.data.order.size() == 0
         && request.resource.data.revealIndex == 0
         && (!('phaseStartedAt' in request.resource.data) || request.resource.data.phaseStartedAt == null)
+        && (!('promptAuthor' in request.resource.data) || request.resource.data.promptAuthor == null)
         && (!('stats' in request.resource.data) || request.resource.data.stats.size() == 0)
         && (!('awards' in request.resource.data) || request.resource.data.awards.size() == 0)
         && (!('awardIndex' in request.resource.data) || request.resource.data.awardIndex == 0);
 
       // Host can update room state, OR any current player can:
       //  1) take over host if an active phase is 20+ seconds past phaseEndsAt (no handover in lobby/final),
-      //  2) atomically increment submittedCount by +1 in the same writeBatch when creating their
+      //  2) if selected as promptAuthor during 'prompting', submit their custom prompt and transition to 'answering',
+      //  3) atomically increment submittedCount by +1 in the same writeBatch when creating their
       //     round authors doc (answering phase) or round guesses doc (guessing phase).
       allow update: if isSignedIn() && (
         (
@@ -194,6 +198,29 @@ service cloud.firestore {
           && request.time >= resource.data.phaseEndsAt + duration.value(20, 's')
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['host'])
           && request.resource.data.host == request.auth.uid
+        )
+        || (
+          isPlayer(code)
+          && resource.data.phase == 'prompting'
+          && 'promptAuthor' in resource.data
+          && resource.data.promptAuthor == request.auth.uid
+          && validRoomFields(request.resource.data)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'phase', 'prompt', 'order', 'revealIndex', 'submittedCount',
+            'phaseDuration', 'phaseStartedAt', 'phaseEndsAt'
+          ])
+          && request.resource.data.phase == 'answering'
+          && request.resource.data.prompt is string
+          && request.resource.data.prompt.size() >= 1
+          && request.resource.data.prompt.size() <= 180
+          && request.resource.data.order.size() == 0
+          && request.resource.data.revealIndex == 0
+          && request.resource.data.submittedCount == 0
+          && request.resource.data.phaseStartedAt == request.time
+          && request.resource.data.phaseDuration == (('answerTime' in resource.data.settings) ? resource.data.settings.answerTime : 60)
+          && request.resource.data.phaseEndsAt is timestamp
+          && request.resource.data.phaseEndsAt > request.time
+          && request.resource.data.phaseEndsAt <= request.time + duration.value(request.resource.data.phaseDuration + 60, 's')
         )
         || (
           resource.data.phase == 'answering'

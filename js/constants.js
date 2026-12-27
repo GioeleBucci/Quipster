@@ -1,6 +1,8 @@
 export const POINTS_PER_CORRECT_GUESS = 100;
+export const LAST_ROUND_MULTIPLIER = 1.5;
 export const MAX_SPEED_BONUS_PER_MATCH = 30;
 export const SCORE_ROUNDING_UNIT = 10;
+export const URGENCY_WARNING_SECONDS = 10;
 
 export const AWARD_REVEAL_DELAY_MS = 2200;
 export const AWARD_IDS = [
@@ -44,6 +46,7 @@ export const HOST_HANDOVER_DELAY_MS = 20_000;
 
 export const MAX_NAME_LENGTH = 16;
 export const MAX_ANSWER_LENGTH = 140;
+export const MAX_PROMPT_LENGTH = 180;
 
 // Unambiguous uppercase letters (no I or O).
 export const ROOM_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
@@ -94,4 +97,36 @@ export function timestampToMillis(ts) {
   if (typeof ts.toMillis === 'function') return ts.toMillis();
   if (typeof ts.seconds === 'number') return ts.seconds * 1000 + Math.floor((ts.nanoseconds || 0) / 1e6);
   return null;
+}
+
+export function isFinalRound(round, totalRounds) {
+  return (
+    Number.isInteger(round) &&
+    Number.isInteger(totalRounds) &&
+    totalRounds > 0 &&
+    round >= totalRounds
+  );
+}
+
+export function getBasePointsForRound(round, totalRounds) {
+  return isFinalRound(round, totalRounds)
+    ? Math.round(POINTS_PER_CORRECT_GUESS * LAST_ROUND_MULTIPLIER)
+    : POINTS_PER_CORRECT_GUESS;
+}
+
+/**
+ * Custom prompt rounds occur every 3 rounds and on the last round,
+ * never twice in a row (skipping round N-1 when a multiple of 3 collides with the last round).
+ */
+export function isCustomPromptRound(round, totalRounds) {
+  if (
+    !Number.isInteger(round) ||
+    !Number.isInteger(totalRounds) ||
+    round < 1 ||
+    totalRounds < 1
+  ) {
+    return false;
+  }
+  if (round === totalRounds) return true;
+  return round % 3 === 0 && round !== totalRounds - 1;
 }
