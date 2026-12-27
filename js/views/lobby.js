@@ -13,7 +13,7 @@ import {
 import { updatePlayerAvatar } from '../firebase.js';
 import { startGame, updateHostSettings } from '../host.js';
 import { t } from '../i18n.js';
-import { playJoin, playPop } from '../sound.js';
+import { playAvatarSelect, playGameStart, playJoin, playPop } from '../sound.js';
 import { getMe, isHost, leaveRoomLocal, savePlayerProfile, state } from '../state.js';
 import {
   clearNode,
@@ -106,7 +106,9 @@ export function mountLobbyView(container) {
         try {
           playPop();
           const ok = await startGame();
-          if (!ok) {
+          if (ok) {
+            playGameStart();
+          } else {
             starting = false;
             render();
           }
@@ -205,7 +207,7 @@ export function mountLobbyView(container) {
     try {
       await updatePlayerAvatar(state.roomCode, state.uid, avatarId);
       savePlayerProfile(me.name, avatarId);
-      if (!silent) playPop();
+      if (!silent) playAvatarSelect(avatarId);
     } catch (err) {
       if (!silent) {
         showToast(err?.message || t('lobby.avatarErr'), 'error');
