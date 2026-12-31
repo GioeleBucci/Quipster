@@ -61,7 +61,7 @@ Each round, everyone writes a secret answer to a given prompt, then each player 
 
 ### Scoring
 
-- **Base Score:** `+100 pts` for every friend you match correctly.
+- **Base Score:** `+100 pts` for every friend you match correctly (`+200 pts` on the **2× Final Round**!).
 - **Relative Speed Bonus (`⚡`):** Locking in guesses faster than other players awards up to **+30% extra** per correct match, scaled linearly from fastest (`#1`) down to `0%` for last place and rounded to the nearest 10 (`+200 ⚡+60`). Speed only counts on guesses you actually get right.
 
 ### Highlights

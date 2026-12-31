@@ -51,8 +51,8 @@ const TRANSLATIONS = {
     'help.step2.body': 'Answers are shuffled anonymously (yours stays at the bottom). Tap an answer card, pick the friend you think wrote it, and lock in!',
     'help.step2.sampleAnswer': '“Pineapple pizza”',
     'help.step3.title': 'Points & Speed Bonus',
-    'help.step3.body': 'Earn +100 pts per right match (+150 on the 1.5× Final Round!). Locking in faster than others adds up to +30 ⚡ Speed Bonus per match — only on answers you get right!',
-    'help.step3.chipBase': '✓ +100 (+150 final)',
+    'help.step3.body': 'Earn +100 pts per right match (+200 on the 2× Final Round!). Locking in faster than others adds up to +30 ⚡ Speed Bonus per match — only on answers you get right!',
+    'help.step3.chipBase': '✓ +100 (+200 final)',
     'help.step3.chipSpeed': '⚡ up to +30 speed',
     'help.step4.title': 'Reveals, Awards & Podium',
     'help.step4.body': 'Flip cards one by one to see who nailed it. After the last round, Honorable Mentions celebrate standout players before the Final Podium!',
@@ -135,7 +135,7 @@ const TRANSLATIONS = {
     'lobby.readyDesc': ({ count }) => `${count} players ready — hit start whenever everyone's in!`,
     'lobby.leaveRoom': 'Leave Room',
 
-    'round.finalMultiplier': '★ FINAL ROUND · 1.5× PTS',
+    'round.finalMultiplier': '★ FINAL ROUND · 2× PTS',
     'round.promptBy': ({ name }) => `Prompt by ${name}`,
 
     'prompting.pill': ({ round, total }) => `ROUND ${round} OF ${total} · CUSTOM PROMPT`,
@@ -227,6 +227,7 @@ const TRANSLATIONS = {
     'reveal.honorableMentions': 'Honorable Mentions →',
     'reveal.finalPodium': 'Final Podium →',
     'reveal.startNextRound': ({ round }) => `Start Round ${round} →`,
+    'reveal.nextUpFinalDouble': 'Next round: ★ FINAL ROUND (2× POINTS!)',
 
     'awards.pill': ({ current, total }) => `HONORABLE MENTION ${current} OF ${total}`,
     'awards.previewPill': ({ current, total }) => `ANIMATION PREVIEW ${current} OF ${total}`,
@@ -329,8 +330,8 @@ const TRANSLATIONS = {
     'help.step2.body': 'Le risposte vengono mescolate in forma anonima (la tua resta in fondo). Tocca una risposta, scegli chi pensi l’abbia scritta e conferma!',
     'help.step2.sampleAnswer': '“Pizza all’ananas”',
     'help.step3.title': 'Punti e Bonus Velocità',
-    'help.step3.body': 'Ogni abbinamento corretto vale +100 punti (+150 nell’Ultimo Round 1,5×!). Confermare prima degli altri aggiunge fino a +30 di ⚡ Bonus Velocità per abbinamento — solo sulle risposte indovinate!',
-    'help.step3.chipBase': '✓ +100 (+150 finale)',
+    'help.step3.body': 'Ogni abbinamento corretto vale +100 punti (+200 nell’Ultimo Round 2×!). Confermare prima degli altri aggiunge fino a +30 di ⚡ Bonus Velocità per abbinamento — solo sulle risposte indovinate!',
+    'help.step3.chipBase': '✓ +100 (+200 finale)',
     'help.step3.chipSpeed': '⚡ fino a +30 velocità',
     'help.step4.title': 'Rivelazione, Premi e Podio',
     'help.step4.body': 'Scoprite gli autori carta dopo carta. Dopo l’ultimo round, le Menzioni d’Onore celebrano i migliori prima del Podio Finale!',
@@ -413,7 +414,7 @@ const TRANSLATIONS = {
     'lobby.readyDesc': ({ count }) => `${count} giocatori pronti: avvia la partita quando ci siete tutti!`,
     'lobby.leaveRoom': 'Esci dalla stanza',
 
-    'round.finalMultiplier': '★ ULTIMO ROUND · 1,5× PT',
+    'round.finalMultiplier': '★ ULTIMO ROUND · 2× PT',
     'round.promptBy': ({ name }) => `Prompt di ${name}`,
 
     'prompting.pill': ({ round, total }) => `ROUND ${round} DI ${total} · PROMPT LIBERO`,
@@ -508,6 +509,7 @@ const TRANSLATIONS = {
     'reveal.honorableMentions': 'Menzioni d’onore →',
     'reveal.finalPodium': 'Podio finale →',
     'reveal.startNextRound': ({ round }) => `Inizia il Round ${round} →`,
+    'reveal.nextUpFinalDouble': 'Prossimo round: ★ ULTIMO ROUND (PUNTI 2×!)',
 
     'awards.pill': ({ current, total }) => `MENZIONE D’ONORE ${current} DI ${total}`,
     'awards.previewPill': ({ current, total }) => `ANTEPRIMA ANIMAZIONE ${current} DI ${total}`,

@@ -21,7 +21,7 @@ export function toMillis(ts) {
  * Pure deterministic round scoring (shared by host transaction & reveal view).
  *
  * Rules:
- * - Base: `basePointsPerMatch` pts per valid correct match (100 normally, 150 on the final round;
+ * - Base: `basePointsPerMatch` pts per valid correct match (100 normally, 200 on the final round;
  *   ignores self-answer/self-guess, each target used once).
  * - Speed rank: players with >= 1 correct match and a valid submittedAt timestamp are ranked
  *   fastest-first (1..N). Exact timestamp ties share the same competition rank (1, 1, 3).

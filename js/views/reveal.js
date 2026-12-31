@@ -276,6 +276,11 @@ export function mountRevealView(container) {
       board.appendChild(row);
     }
 
+    const nextRound = room.round + 1;
+    const nextBanner = isFinalRound(nextRound, room.totalRounds)
+      ? el('div', { className: 'scoreboard-next-banner pop-in' }, t('reveal.nextUpFinalDouble'))
+      : null;
+
     stageMount.appendChild(
       el(
         'div',
@@ -284,6 +289,7 @@ export function mountRevealView(container) {
         board
       )
     );
+    if (nextBanner) stageMount.appendChild(nextBanner);
 
     renderHostControls(true);
 

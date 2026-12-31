@@ -4037,7 +4037,7 @@ body.award-theme--speed_demon .brand__text {
 }
 
 /* =========================================
-   Final Round 1.5x Pill & Custom Prompt UI
+   Final Round 2x Pill & Custom Prompt UI
    ========================================= */
 
 .phase-pills-group {
@@ -4175,6 +4175,20 @@ body.award-theme--speed_demon .brand__text {
   gap: 5px;
   text-align: center;
   word-break: break-word;
+}
+
+.scoreboard-next-banner {
+  text-align: center;
+  padding: 10px 14px;
+  border-radius: var(--radius-md);
+  border: var(--border);
+  box-shadow: var(--shadow-sm);
+  background: linear-gradient(135deg, rgba(255, 61, 154, 0.26), rgba(255, 230, 64, 0.22));
+  font-family: var(--font-display);
+  font-size: 1rem;
+  color: var(--yellow);
+  letter-spacing: 0.03em;
+  text-shadow: 0 2px 0 var(--ink);
 }
 
 /* =========================================

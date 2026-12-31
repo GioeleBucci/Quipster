@@ -1,5 +1,5 @@
 export const POINTS_PER_CORRECT_GUESS = 100;
-export const LAST_ROUND_MULTIPLIER = 1.5;
+export const LAST_ROUND_MULTIPLIER = 2;
 export const MAX_SPEED_BONUS_PER_MATCH = 30;
 export const SCORE_ROUNDING_UNIT = 10;
 export const URGENCY_WARNING_SECONDS = 10;
