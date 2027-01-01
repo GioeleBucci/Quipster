@@ -4192,6 +4192,54 @@ body.award-theme--speed_demon .brand__text {
 }
 
 /* =========================================
+   /animations Preview Studio Controls
+   ========================================= */
+
+.awards-view--preview {
+  gap: 10px;
+}
+
+.anim-preview-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 6px 8px;
+  border-radius: var(--radius-md);
+  border: 2.5px solid rgba(255, 255, 255, 0.22);
+  background: rgba(18, 8, 41, 0.9);
+}
+
+.demo-chip {
+  padding: 4px 9px;
+  border-radius: var(--radius-pill);
+  border: 2px solid var(--ink);
+  background: var(--surface-raised);
+  color: var(--text);
+  font-family: var(--font-body);
+  font-weight: 700;
+  font-size: 0.74rem;
+  cursor: pointer;
+}
+
+.demo-chip.is-active {
+  background: var(--yellow);
+  color: var(--ink);
+}
+
+.anim-preview-nav .lang-toggle {
+  padding: 2px;
+  gap: 3px;
+}
+
+.anim-preview-nav .lang-toggle__btn {
+  min-height: 28px;
+  padding: 2px 7px;
+  font-size: 0.74rem;
+}
+
+/* =========================================
    Reduced Motion Preference
    ========================================= */
 

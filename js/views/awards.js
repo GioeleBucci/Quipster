@@ -7,11 +7,11 @@ import {
   TRANSITION_ANIMATION_IDS
 } from '../constants.js';
 import { advanceAwardStep } from '../host.js';
-import { t } from '../i18n.js';
+import { getActiveLanguage, setActiveLanguage, t } from '../i18n.js';
 import { createArrowRightIcon } from '../icons.js';
 import { playAwardReveal, playDrumroll, playPop } from '../sound.js';
 import { isHost, state } from '../state.js';
-import { clearNode, el, showToast } from '../ui.js';
+import { clearNode, createLanguageToggle, el, showToast } from '../ui.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
@@ -968,29 +968,29 @@ function buildPreviewAward(awardId) {
   return { id: 'biggest_fan', uid: 'preview-a', targetUid: 'preview-b', hits: 5, total: 5 };
 }
 
+function getPreviewLabel(awardId) {
+  if (awardId === 'honorable_mentions_intro') return t('awards.preview.honorable_mentions_intro');
+  if (awardId === 'final_leaderboard_intro') return t('awards.preview.final_leaderboard_intro');
+  return t(`awards.${awardId}.title`);
+}
+
 /**
- * Hidden standalone animation preview route (#/animations/1 .. #/animations/8).
- * Picks a fresh random avatar on every load so every character can be tested easily.
+ * Standalone /animations preview studio (#/animations, #/animations/1 .. #/animations/8).
+ * Matches Freelash's animation studio with chip navigation, language switcher, Replay, and Next.
  */
 export function mountAwardPreviewView(container, { index, onSelectIndex }) {
   clearNode(container);
 
   const safeIndex = Math.max(0, Math.min(PREVIEW_ANIMATION_IDS.length - 1, index));
   const awardId = PREVIEW_ANIMATION_IDS[safeIndex];
-  const award = buildPreviewAward(awardId);
-
-  const winnerAvatar = pickRandomAvatarId();
-  const targetAvatar = pickRandomAvatarId(winnerAvatar);
-  const [winnerName, targetName] = pickRandomSampleNames();
-  const winner = { uid: 'preview-a', name: winnerName, avatar: winnerAvatar };
-  const target = { uid: 'preview-b', name: targetName, avatar: targetAvatar };
+  const lang = getActiveLanguage();
 
   let cancelSlideTimer = null;
 
   const phasePill = el(
     'span',
     { className: 'phase-pill award-phase-pill' },
-    t('awards.previewPill', { current: safeIndex + 1, total: PREVIEW_ANIMATION_IDS.length })
+    `${t('awards.previewPill', { current: safeIndex + 1, total: PREVIEW_ANIMATION_IDS.length })} · ${getPreviewLabel(awardId)}`
   );
 
   const replayBtn = el(
@@ -1023,6 +1023,38 @@ export function mountAwardPreviewView(container, { index, onSelectIndex }) {
     createArrowRightIcon('reveal-next-btn__arrow')
   );
 
+  const navBar = el(
+    'nav',
+    { className: 'anim-preview-nav', 'aria-label': t('awards.previewNavAria') },
+    ...PREVIEW_ANIMATION_IDS.map((id, idx) =>
+      el(
+        'button',
+        {
+          type: 'button',
+          className: `demo-chip ${idx === safeIndex ? 'is-active' : ''}`,
+          onClick: () => {
+            if (idx === safeIndex) {
+              playPop();
+              runSlide();
+              return;
+            }
+            playPop();
+            if (typeof onSelectIndex === 'function') onSelectIndex(idx);
+          }
+        },
+        `${idx + 1}. ${getPreviewLabel(id)}`
+      )
+    ),
+    createLanguageToggle({
+      value: lang,
+      onChange: (nextLang) => {
+        playPop();
+        setActiveLanguage(nextLang);
+        window.dispatchEvent(new HashChangeEvent('hashchange'));
+      }
+    })
+  );
+
   const stageMount = el('div', { className: 'award-stage-mount' });
 
   const root = el(
@@ -1034,6 +1066,7 @@ export function mountAwardPreviewView(container, { index, onSelectIndex }) {
       phasePill,
       el('div', { className: 'phase-header__action award-preview-actions' }, replayBtn, nextBtn)
     ),
+    navBar,
     stageMount
   );
 
@@ -1044,6 +1077,13 @@ export function mountAwardPreviewView(container, { index, onSelectIndex }) {
       cancelSlideTimer();
       cancelSlideTimer = null;
     }
+    const award = buildPreviewAward(awardId);
+    const winnerAvatar = pickRandomAvatarId();
+    const targetAvatar = pickRandomAvatarId(winnerAvatar);
+    const [winnerName, targetName] = pickRandomSampleNames();
+    const winner = { uid: 'preview-a', name: winnerName, avatar: winnerAvatar };
+    const target = { uid: 'preview-b', name: targetName, avatar: targetAvatar };
+
     cancelSlideTimer = renderAwardSlide({
       mountNode: stageMount,
       award,

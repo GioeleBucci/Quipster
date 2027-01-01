@@ -144,6 +144,7 @@ export async function loadPrompts(lang = DEFAULT_LANGUAGE) {
 
 export function getHashRoomCode() {
   const raw = window.location.hash.replace(/^#\/?/, '');
+  if (raw.toLowerCase().startsWith('animations')) return '';
   const code = normalizeRoomCode(raw);
   return code.length === 4 ? code : '';
 }

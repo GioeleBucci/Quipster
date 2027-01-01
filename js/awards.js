@@ -121,10 +121,15 @@ function stddev(nums, avg) {
 
 /**
  * Evaluate a single-scalar category where either higher or lower is better.
- * Returns { uid, value, standout } or null if no clear standout winner exists.
+ * - strict (`allowTies = false`): requires a single undisputed #1 winner exceeding `minStandout`.
+ * - relaxed (`allowTies = true`): returns all tied #1 winners so the subset optimizer can assign
+ *   one without colliding with a player who already won another category.
  */
-function evaluateScalarCategory(entries, { higherIsBetter = true, minScale, minStandout = 0.35, checkWinner }) {
-  if (entries.length < 2) return null;
+function evaluateScalarCategory(
+  entries,
+  { higherIsBetter = true, minScale, minStandout = 0.35, checkWinner, allowTies = false }
+) {
+  if (entries.length < 2) return [];
 
   let bestVal = entries[0].value;
   for (let i = 1; i < entries.length; i++) {
@@ -134,21 +139,22 @@ function evaluateScalarCategory(entries, { higherIsBetter = true, minScale, minS
   }
 
   const winners = entries.filter((e) => Math.abs(e.value - bestVal) <= 1e-6);
-  // Require a single undisputed winner (skip ties).
-  if (winners.length !== 1) return null;
+  if (!allowTies && winners.length !== 1) return [];
 
-  const winner = winners[0];
-  if (typeof checkWinner === 'function' && !checkWinner(winner)) return null;
+  const results = [];
+  for (const winner of winners) {
+    if (typeof checkWinner === 'function' && !checkWinner(winner)) continue;
+    const others = entries.filter((e) => e.uid !== winner.uid).map((e) => e.value);
+    if (others.length === 0) continue;
 
-  const others = entries.filter((e) => e.uid !== winner.uid).map((e) => e.value);
-  if (others.length === 0) return null;
+    const restMean = mean(others);
+    const restStd = stddev(others, restMean);
+    const standout = Math.abs(winner.value - restMean) / Math.max(restStd, minScale);
+    if (standout < minStandout) continue;
 
-  const restMean = mean(others);
-  const restStd = stddev(others, restMean);
-  const standout = Math.abs(winner.value - restMean) / Math.max(restStd, minScale);
-
-  if (standout < minStandout) return null;
-  return { winner, standout };
+    results.push({ winner, standout });
+  }
+  return results;
 }
 
 const MUTUALLY_EXCLUSIVE_PAIR = new Set(['master_of_mystery', 'usual_suspect']);
@@ -159,13 +165,14 @@ function isExclusiveConflict(idA, idB) {
 
 /**
  * Find the valid subset of `candidates` (size <= maxCount, all distinct winner UIDs,
- * never both master_of_mystery and usual_suspect, and compatible with pre-selected sets)
- * that maximizes (count, total standout).
+ * distinct category IDs, never both master_of_mystery and usual_suspect, and compatible
+ * with pre-selected sets) that maximizes (count, tierSum, totalStandout).
  */
 function pickOptimalDistinctSubset(candidates, maxCount, usedUids = new Set(), usedIds = new Set()) {
   if (maxCount <= 0 || candidates.length === 0) return [];
 
   let best = [];
+  let bestTierSum = -1;
   let bestScore = -1;
   let bestKey = '';
 
@@ -173,21 +180,25 @@ function pickOptimalDistinctSubset(candidates, maxCount, usedUids = new Set(), u
   const currentUids = new Set(usedUids);
   const currentIds = new Set(usedIds);
 
-  function backtrack(startIdx, scoreSum) {
+  function backtrack(startIdx, tierSum, scoreSum) {
     if (current.length > 0) {
       const isBetterCount = current.length > best.length;
       const isSameCount = current.length === best.length;
+      const isBetterTier = isSameCount && tierSum > bestTierSum;
+      const isSameTier = isSameCount && tierSum === bestTierSum;
       const key = current
-        .map((c) => c.award.id)
+        .map((c) => `${c.award.id}:${c.award.uid}`)
         .sort()
         .join(',');
 
       if (
         isBetterCount ||
-        (isSameCount && scoreSum > bestScore + 1e-9) ||
-        (isSameCount && Math.abs(scoreSum - bestScore) <= 1e-9 && (!bestKey || key < bestKey))
+        isBetterTier ||
+        (isSameTier && scoreSum > bestScore + 1e-9) ||
+        (isSameTier && Math.abs(scoreSum - bestScore) <= 1e-9 && (!bestKey || key < bestKey))
       ) {
         best = [...current];
+        bestTierSum = tierSum;
         bestScore = scoreSum;
         bestKey = key;
       }
@@ -213,7 +224,7 @@ function pickOptimalDistinctSubset(candidates, maxCount, usedUids = new Set(), u
       currentUids.add(uid);
       currentIds.add(id);
 
-      backtrack(i + 1, scoreSum + cand.standout);
+      backtrack(i + 1, tierSum + (cand.tier || 0), scoreSum + cand.standout);
 
       current.pop();
       currentUids.delete(uid);
@@ -221,228 +232,277 @@ function pickOptimalDistinctSubset(candidates, maxCount, usedUids = new Set(), u
     }
   }
 
-  backtrack(0, 0);
+  backtrack(0, 0, 0);
   return best;
 }
 
-/**
- * Evaluate all 6 Honorable Mentions categories using the given `minStandout` margin.
- */
-function evaluateAllCategories(stats, playerList, totalRoundsPlayed, minStandout) {
-  const minSpeedRounds = Math.min(2, Math.max(1, totalRoundsPlayed));
-  const candidates = [];
+function buildCategoryEntries(stats, playerList, totalRoundsPlayed, { relaxedThresholds = false } = {}) {
+  const minSpeedRounds = relaxedThresholds ? 1 : Math.min(2, Math.max(1, totalRoundsPlayed));
 
-  // 1. ⚡ Speed Demon — fastest average guessing time
-  {
-    const entries = [];
-    for (const p of playerList) {
-      const s = stats[p.uid];
-      if (!s || s.guessRounds < minSpeedRounds) continue;
-      const avgMs = s.guessTimeMs / s.guessRounds;
-      if (avgMs > 0) {
-        entries.push({ uid: p.uid, value: avgMs });
+  const speedEntries = [];
+  for (const p of playerList) {
+    const s = stats[p.uid];
+    if (!s || s.guessRounds < minSpeedRounds) continue;
+    const avgMs = s.guessTimeMs / s.guessRounds;
+    if (avgMs > 0) {
+      speedEntries.push({ uid: p.uid, value: avgMs });
+    }
+  }
+
+  const mysteryEntries = [];
+  const openBookEntries = [];
+  for (const p of playerList) {
+    const s = stats[p.uid];
+    const minOpps = relaxedThresholds ? 1 : 2;
+    if (!s || s.spottedOpportunities < minOpps) continue;
+    const fooled = s.spottedOpportunities - s.spottedCount;
+    mysteryEntries.push({
+      uid: p.uid,
+      value: fooled / s.spottedOpportunities,
+      fooled,
+      total: s.spottedOpportunities
+    });
+    openBookEntries.push({
+      uid: p.uid,
+      value: s.spottedCount / s.spottedOpportunities,
+      spotted: s.spottedCount,
+      total: s.spottedOpportunities
+    });
+  }
+
+  const suspectEntries = [];
+  for (const p of playerList) {
+    const s = stats[p.uid];
+    if (!s) continue;
+    suspectEntries.push({ uid: p.uid, value: s.wronglyBlamed || 0 });
+  }
+
+  const mindReaderEntries = [];
+  for (const p of playerList) {
+    const s = stats[p.uid];
+    const minAssignable = relaxedThresholds ? 1 : 3;
+    if (!s || s.assignable < minAssignable) continue;
+    mindReaderEntries.push({
+      uid: p.uid,
+      value: s.correct / s.assignable,
+      correct: s.correct,
+      total: s.assignable
+    });
+  }
+
+  const fanEntries = [];
+  for (const p of playerList) {
+    const s = stats[p.uid];
+    if (!s) continue;
+    const oppsMap = s.targetOpportunities || {};
+    const hitsMap = s.spottedByTarget || {};
+
+    let bestPair = null;
+    const minTargetOpps = relaxedThresholds ? 1 : 2;
+    for (const [targetUid, opps] of Object.entries(oppsMap)) {
+      if (targetUid === p.uid || opps < minTargetOpps) continue;
+      const hits = hitsMap[targetUid] || 0;
+      const rate = hits / opps;
+      const score = hits * rate;
+      if (
+        !bestPair ||
+        score > bestPair.score ||
+        (Math.abs(score - bestPair.score) <= 1e-6 && hits > bestPair.hits)
+      ) {
+        bestPair = { targetUid, hits, total: opps, rate, score };
       }
     }
-    const res = evaluateScalarCategory(entries, {
+
+    if (bestPair) {
+      fanEntries.push({
+        uid: p.uid,
+        value: bestPair.score,
+        targetUid: bestPair.targetUid,
+        hits: bestPair.hits,
+        total: bestPair.total,
+        rate: bestPair.rate
+      });
+    }
+  }
+
+  return {
+    speedEntries,
+    mysteryEntries,
+    openBookEntries,
+    suspectEntries,
+    mindReaderEntries,
+    fanEntries
+  };
+}
+
+function makeAwardObject(id, entry) {
+  if (id === 'speed_demon') {
+    return { id, uid: entry.uid, avgSec: Number((entry.value / 1000).toFixed(1)) };
+  }
+  if (id === 'master_of_mystery') {
+    return { id, uid: entry.uid, pct: Math.round(entry.value * 100), fooled: entry.fooled, total: entry.total };
+  }
+  if (id === 'open_book') {
+    return { id, uid: entry.uid, pct: Math.round(entry.value * 100), spotted: entry.spotted, total: entry.total };
+  }
+  if (id === 'usual_suspect') {
+    return { id, uid: entry.uid, count: entry.value };
+  }
+  if (id === 'mind_reader') {
+    return { id, uid: entry.uid, pct: Math.round(entry.value * 100), correct: entry.correct, total: entry.total };
+  }
+  return {
+    id: 'biggest_fan',
+    uid: entry.uid,
+    targetUid: entry.targetUid,
+    hits: entry.hits,
+    total: entry.total
+  };
+}
+
+/**
+ * Evaluate all 6 Honorable Mentions categories using the given constraints.
+ */
+function evaluateAllCategories(
+  stats,
+  playerList,
+  totalRoundsPlayed,
+  { minStandout = 0.35, allowTies = false, relaxedThresholds = false, tier = 4 } = {}
+) {
+  const {
+    speedEntries,
+    mysteryEntries,
+    openBookEntries,
+    suspectEntries,
+    mindReaderEntries,
+    fanEntries
+  } = buildCategoryEntries(stats, playerList, totalRoundsPlayed, { relaxedThresholds });
+
+  const defs = [
+    {
+      id: 'speed_demon',
+      entries: speedEntries,
       higherIsBetter: false,
       minScale: 5000,
-      minStandout
-    });
-    if (res) {
-      candidates.push({
-        standout: res.standout,
-        award: {
-          id: 'speed_demon',
-          uid: res.winner.uid,
-          avgSec: Number((res.winner.value / 1000).toFixed(1))
-        }
-      });
-    }
-  }
-
-  // 2. 🕵️ Master of Mystery — lowest % of friends who spotted their answers (fooled > 50%)
-  {
-    const entries = [];
-    for (const p of playerList) {
-      const s = stats[p.uid];
-      if (!s || s.spottedOpportunities < 2) continue;
-      const fooled = s.spottedOpportunities - s.spottedCount;
-      const fooledRate = fooled / s.spottedOpportunities;
-      entries.push({
-        uid: p.uid,
-        value: fooledRate,
-        fooled,
-        total: s.spottedOpportunities
-      });
-    }
-    const res = evaluateScalarCategory(entries, {
+      checkWinner: (w) => w.value > 0
+    },
+    {
+      id: 'master_of_mystery',
+      entries: mysteryEntries,
       higherIsBetter: true,
       minScale: 0.15,
-      minStandout,
-      checkWinner: (w) => w.value > 0.5
-    });
-    if (res) {
-      candidates.push({
-        standout: res.standout,
-        award: {
-          id: 'master_of_mystery',
-          uid: res.winner.uid,
-          pct: Math.round(res.winner.value * 100),
-          fooled: res.winner.fooled,
-          total: res.winner.total
-        }
-      });
-    }
-  }
-
-  // 3. 📖 Open Book — highest % of friends who spotted their answers (>= 60%)
-  {
-    const entries = [];
-    for (const p of playerList) {
-      const s = stats[p.uid];
-      if (!s || s.spottedOpportunities < 2) continue;
-      const spottedRate = s.spottedCount / s.spottedOpportunities;
-      entries.push({
-        uid: p.uid,
-        value: spottedRate,
-        spotted: s.spottedCount,
-        total: s.spottedOpportunities
-      });
-    }
-    const res = evaluateScalarCategory(entries, {
+      checkWinner: relaxedThresholds ? (w) => w.fooled >= 1 : (w) => w.value > 0.5
+    },
+    {
+      id: 'open_book',
+      entries: openBookEntries,
       higherIsBetter: true,
       minScale: 0.15,
-      minStandout,
-      checkWinner: (w) => w.value >= 0.6
-    });
-    if (res) {
-      candidates.push({
-        standout: res.standout,
-        award: {
-          id: 'open_book',
-          uid: res.winner.uid,
-          pct: Math.round(res.winner.value * 100),
-          spotted: res.winner.spotted,
-          total: res.winner.total
-        }
-      });
-    }
-  }
-
-  // 4. 🎭 The Usual Suspect — most often wrongly blamed for others' answers (>= 3 blames)
-  {
-    const entries = [];
-    for (const p of playerList) {
-      const s = stats[p.uid];
-      if (!s) continue;
-      entries.push({ uid: p.uid, value: s.wronglyBlamed || 0 });
-    }
-    const res = evaluateScalarCategory(entries, {
+      checkWinner: relaxedThresholds ? (w) => w.spotted >= 1 : (w) => w.value >= 0.6
+    },
+    {
+      id: 'usual_suspect',
+      entries: suspectEntries,
       higherIsBetter: true,
       minScale: 2,
-      minStandout,
-      checkWinner: (w) => w.value >= 3
-    });
-    if (res) {
-      candidates.push({
-        standout: res.standout,
-        award: {
-          id: 'usual_suspect',
-          uid: res.winner.uid,
-          count: res.winner.value
-        }
-      });
-    }
-  }
-
-  // 5. 🧠 Mind Reader — highest overall guessing accuracy % (>= 50%)
-  {
-    const entries = [];
-    for (const p of playerList) {
-      const s = stats[p.uid];
-      if (!s || s.assignable < 3) continue;
-      entries.push({
-        uid: p.uid,
-        value: s.correct / s.assignable,
-        correct: s.correct,
-        total: s.assignable
-      });
-    }
-    const res = evaluateScalarCategory(entries, {
+      checkWinner: relaxedThresholds ? (w) => w.value >= 1 : (w) => w.value >= 3
+    },
+    {
+      id: 'mind_reader',
+      entries: mindReaderEntries,
       higherIsBetter: true,
       minScale: 0.15,
-      minStandout,
-      checkWinner: (w) => w.value >= 0.5
-    });
-    if (res) {
-      candidates.push({
-        standout: res.standout,
-        award: {
-          id: 'mind_reader',
-          uid: res.winner.uid,
-          pct: Math.round(res.winner.value * 100),
-          correct: res.winner.correct,
-          total: res.winner.total
-        }
-      });
-    }
-  }
-
-  // 6. 💞 Biggest Fan — nailed one specific friend's answers most consistently
-  {
-    const entries = [];
-    for (const p of playerList) {
-      const s = stats[p.uid];
-      if (!s) continue;
-      const oppsMap = s.targetOpportunities || {};
-      const hitsMap = s.spottedByTarget || {};
-
-      let bestPair = null;
-      for (const [targetUid, opps] of Object.entries(oppsMap)) {
-        if (targetUid === p.uid || opps < 2) continue;
-        const hits = hitsMap[targetUid] || 0;
-        const rate = hits / opps;
-        const score = hits * rate; // rewards both high hit count and consistency
-        if (
-          !bestPair ||
-          score > bestPair.score ||
-          (Math.abs(score - bestPair.score) <= 1e-6 && hits > bestPair.hits)
-        ) {
-          bestPair = { targetUid, hits, total: opps, rate, score };
-        }
-      }
-
-      if (bestPair) {
-        entries.push({
-          uid: p.uid,
-          value: bestPair.score,
-          targetUid: bestPair.targetUid,
-          hits: bestPair.hits,
-          total: bestPair.total,
-          rate: bestPair.rate
-        });
-      }
-    }
-    const res = evaluateScalarCategory(entries, {
+      checkWinner: relaxedThresholds ? (w) => w.correct >= 1 : (w) => w.value >= 0.5
+    },
+    {
+      id: 'biggest_fan',
+      entries: fanEntries,
       higherIsBetter: true,
       minScale: 1.0,
+      checkWinner: relaxedThresholds
+        ? (w) => w.hits >= 1
+        : (w) => w.hits >= Math.min(3, w.total) && w.hits >= 2 && w.rate >= 0.75
+    }
+  ];
+
+  const candidates = [];
+  for (const def of defs) {
+    const matches = evaluateScalarCategory(def.entries, {
+      higherIsBetter: def.higherIsBetter,
+      minScale: def.minScale,
       minStandout,
-      checkWinner: (w) => w.hits >= Math.min(3, w.total) && w.hits >= 2 && w.rate >= 0.75
+      checkWinner: def.checkWinner,
+      allowTies
     });
-    if (res) {
+    for (const m of matches) {
       candidates.push({
-        standout: res.standout,
-        award: {
-          id: 'biggest_fan',
-          uid: res.winner.uid,
-          targetUid: res.winner.targetUid,
-          hits: res.winner.hits,
-          total: res.winner.total
-        }
+        tier,
+        standout: m.standout,
+        award: makeAwardObject(def.id, m.winner)
       });
     }
   }
+  return candidates;
+}
 
+/**
+ * Last-resort filler candidates when a 4+ player game still has < 3 distinct winners
+ * (e.g. when 1-2 dominant players swept #1 across every category). Ranks remaining
+ * unawarded players inside remaining compatible categories so 4+ player games ALWAYS
+ * deliver 3 distinct Honorable Mentions whenever players actually played.
+ */
+function buildRemainingPlayerCandidates(stats, playerList, totalRoundsPlayed, usedUids, usedIds) {
+  const {
+    speedEntries,
+    mysteryEntries,
+    openBookEntries,
+    suspectEntries,
+    mindReaderEntries,
+    fanEntries
+  } = buildCategoryEntries(stats, playerList, totalRoundsPlayed, { relaxedThresholds: true });
+
+  const defs = [
+    { id: 'speed_demon', entries: speedEntries, higherIsBetter: false, valid: (e) => e.value > 0 },
+    { id: 'mind_reader', entries: mindReaderEntries, higherIsBetter: true, valid: (e) => e.correct >= 1 },
+    { id: 'open_book', entries: openBookEntries, higherIsBetter: true, valid: (e) => e.spotted >= 1 },
+    { id: 'master_of_mystery', entries: mysteryEntries, higherIsBetter: true, valid: (e) => e.fooled >= 1 },
+    { id: 'biggest_fan', entries: fanEntries, higherIsBetter: true, valid: (e) => e.hits >= 1 },
+    { id: 'usual_suspect', entries: suspectEntries, higherIsBetter: true, valid: (e) => e.value >= 1 }
+  ];
+
+  const candidates = [];
+  for (const def of defs) {
+    if (usedIds.has(def.id)) continue;
+    let conflicts = false;
+    for (const existingId of usedIds) {
+      if (isExclusiveConflict(def.id, existingId)) {
+        conflicts = true;
+        break;
+      }
+    }
+    if (conflicts) continue;
+
+    const sortedAll = [...def.entries]
+      .filter(def.valid)
+      .sort((a, b) => (def.higherIsBetter ? b.value - a.value : a.value - b.value) || a.uid.localeCompare(b.uid));
+    if (sortedAll.length === 0) continue;
+
+    // Pick the top-ranked remaining unawarded player(s) in this category.
+    const remaining = sortedAll.filter((e) => !usedUids.has(e.uid));
+    if (remaining.length === 0) continue;
+
+    // Include up to top 2 remaining players so the optimizer can resolve cross-category UID overlaps.
+    for (let r = 0; r < Math.min(2, remaining.length); r++) {
+      const entry = remaining[r];
+      const overallRank = sortedAll.findIndex((e) => e.uid === entry.uid);
+      const rankScore = Math.max(0.01, 1 / (overallRank + 1));
+      candidates.push({
+        tier: 1,
+        standout: rankScore,
+        award: makeAwardObject(def.id, entry)
+      });
+    }
+  }
   return candidates;
 }
 
@@ -450,13 +510,16 @@ function evaluateAllCategories(stats, playerList, totalRoundsPlayed, minStandout
  * Select the most impressive Honorable Mentions from accumulated room.stats.
  *
  * Rules:
- * - Room size >= 4 players -> target 3 distinct players; < 4 players -> up to 2 distinct players.
+ * - Room size >= 4 players -> ALWAYS targets 3 distinct players (whenever enough players
+ *   participated in the game); < 4 players -> up to 2 distinct players.
  * - Each player receives at most 1 award.
  * - `master_of_mystery` and `usual_suspect` are mutually exclusive (at most one per game).
- * - Pass 1 picks the optimal subset of strict standout (#1) winners (minStandout = 0.35).
- * - Pass 2 (for 4+ players when Pass 1 has < 3 distinct players) relaxes minStandout to 0
- *   for remaining unused categories while still only awarding undisputed #1 winners who pass
- *   their category's minimum threshold (never runners-up).
+ * - Multi-tier selection:
+ *   - Tier 4: Undisputed #1 winners passing full thresholds & strict standout margin (0.35).
+ *   - Tier 3 (4+ players if < 3): Undisputed #1 winners passing full thresholds (standout >= 0).
+ *   - Tier 2 (4+ players if < 3): #1 / tied-#1 winners with relaxed category minimums.
+ *   - Tier 1 (4+ players if < 3): Best remaining unawarded players in unused categories so
+ *     a single dominant player sweeping #1s never starves a 4+ player room below 3 awards.
  */
 export function selectHonorableMentions(stats, players, totalRoundsPlayed = 1) {
   const playerList = (players || []).filter((p) => p && p.uid);
@@ -465,26 +528,90 @@ export function selectHonorableMentions(stats, players, totalRoundsPlayed = 1) {
 
   const maxAwards = playerCount >= 4 ? 3 : 2;
 
-  // Pass 1: Strict standout winners.
-  const strictCandidates = evaluateAllCategories(stats, playerList, totalRoundsPlayed, 0.35);
-  const chosen = pickOptimalDistinctSubset(strictCandidates, maxAwards);
+  // Tier 4: Strict standout #1 winners.
+  const strictCandidates = evaluateAllCategories(stats, playerList, totalRoundsPlayed, {
+    minStandout: 0.35,
+    allowTies: false,
+    relaxedThresholds: false,
+    tier: 4
+  });
 
-  // Pass 2: For 4+ players, relax standout margin if fewer than 3 distinct players qualified.
-  if (playerCount >= 4 && chosen.length < maxAwards) {
+  if (playerCount < 4) {
+    const chosen = pickOptimalDistinctSubset(strictCandidates, maxAwards);
+    chosen.sort((a, b) => b.standout - a.standout || a.award.id.localeCompare(b.award.id));
+    return chosen.map((c) => c.award);
+  }
+
+  let chosen = pickOptimalDistinctSubset(strictCandidates, maxAwards);
+
+  // Tier 3: Relax standout margin (still undisputed #1 + full category thresholds),
+  // optimizing jointly with Tier 4 so mutual-exclusion choices can reach 3 distinct winners.
+  if (chosen.length < maxAwards) {
+    const relaxedMargin = evaluateAllCategories(stats, playerList, totalRoundsPlayed, {
+      minStandout: 0,
+      allowTies: false,
+      relaxedThresholds: false,
+      tier: 3
+    });
+    const merged = dedupeBestCandidates([...strictCandidates, ...relaxedMargin]);
+    chosen = pickOptimalDistinctSubset(merged, maxAwards);
+  }
+
+  // Tier 2: Allow tied #1s and relaxed category thresholds to reach 3 distinct winners.
+  if (chosen.length < maxAwards) {
+    const relaxedAll = evaluateAllCategories(stats, playerList, totalRoundsPlayed, {
+      minStandout: 0,
+      allowTies: true,
+      relaxedThresholds: true,
+      tier: 2
+    });
+    const relaxedMargin = evaluateAllCategories(stats, playerList, totalRoundsPlayed, {
+      minStandout: 0,
+      allowTies: false,
+      relaxedThresholds: false,
+      tier: 3
+    });
+    const merged = dedupeBestCandidates([...strictCandidates, ...relaxedMargin, ...relaxedAll]);
+    chosen = pickOptimalDistinctSubset(merged, maxAwards);
+  }
+
+  // Tier 1: Final safety net — fill remaining slots with the highest-ranked unawarded players
+  // across unused compatible categories so 4+ player games ALWAYS get 3 Honorable Mentions.
+  if (chosen.length < maxAwards) {
     const usedUids = new Set(chosen.map((c) => c.award.uid));
     const usedIds = new Set(chosen.map((c) => c.award.id));
-    const relaxedCandidates = evaluateAllCategories(stats, playerList, totalRoundsPlayed, 0).filter(
-      (c) => !usedIds.has(c.award.id) && !usedUids.has(c.award.uid)
-    );
-    const extras = pickOptimalDistinctSubset(
-      relaxedCandidates,
-      maxAwards - chosen.length,
+    const fillers = buildRemainingPlayerCandidates(
+      stats,
+      playerList,
+      totalRoundsPlayed,
       usedUids,
       usedIds
     );
+    const extras = pickOptimalDistinctSubset(fillers, maxAwards - chosen.length, usedUids, usedIds);
     chosen.push(...extras);
   }
 
-  chosen.sort((a, b) => b.standout - a.standout || a.award.id.localeCompare(b.award.id));
+  chosen.sort(
+    (a, b) =>
+      (b.tier || 0) - (a.tier || 0) ||
+      b.standout - a.standout ||
+      a.award.id.localeCompare(b.award.id)
+  );
   return chosen.map((c) => c.award);
+}
+
+function dedupeBestCandidates(list) {
+  const bestByKey = new Map();
+  for (const cand of list) {
+    const key = `${cand.award.id}:${cand.award.uid}`;
+    const prev = bestByKey.get(key);
+    if (
+      !prev ||
+      (cand.tier || 0) > (prev.tier || 0) ||
+      ((cand.tier || 0) === (prev.tier || 0) && cand.standout > prev.standout)
+    ) {
+      bestByKey.set(key, cand);
+    }
+  }
+  return [...bestByKey.values()];
 }

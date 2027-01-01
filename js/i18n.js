@@ -232,7 +232,10 @@ const TRANSLATIONS = {
     'reveal.nextUpFinalDouble': 'Next round: ★ FINAL ROUND (2× POINTS!)',
 
     'awards.pill': ({ current, total }) => `HONORABLE MENTION ${current} OF ${total}`,
-    'awards.previewPill': ({ current, total }) => `ANIMATION PREVIEW ${current} OF ${total}`,
+    'awards.previewPill': ({ current, total }) => `ANIMATION ${current} OF ${total}`,
+    'awards.previewNavAria': 'Animation preview list',
+    'awards.preview.honorable_mentions_intro': 'Honorable Mentions Intro',
+    'awards.preview.final_leaderboard_intro': 'Grand Finale',
     'awards.introPill': 'GAME OVER',
     'awards.finalePill': 'GRAND FINALE',
     'awards.introGameOver': 'GAME OVER!',
@@ -516,7 +519,10 @@ const TRANSLATIONS = {
     'reveal.nextUpFinalDouble': 'Prossimo round: ★ ULTIMO ROUND (PUNTI 2×!)',
 
     'awards.pill': ({ current, total }) => `MENZIONE D’ONORE ${current} DI ${total}`,
-    'awards.previewPill': ({ current, total }) => `ANTEPRIMA ANIMAZIONE ${current} DI ${total}`,
+    'awards.previewPill': ({ current, total }) => `ANIMAZIONE ${current} DI ${total}`,
+    'awards.previewNavAria': 'Elenco animazioni',
+    'awards.preview.honorable_mentions_intro': 'Intro Menzioni d’Onore',
+    'awards.preview.final_leaderboard_intro': 'Gran Finale',
     'awards.introPill': 'FINE PARTITA',
     'awards.finalePill': 'GRAN FINALE',
     'awards.introGameOver': 'FINE PARTITA!',

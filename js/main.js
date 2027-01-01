@@ -160,16 +160,17 @@ function mountLazyView(moduleName, mountFn, expectedKey, { loadingText = t('app.
 }
 
 /**
- * Hidden animation preview route matcher:
- * supports #/animations/1..8, #animations/1..8, and /animations/1..8.
+ * Animation preview route matcher (matches Freelash):
+ * supports #/animations, #/animations/1..8, #animations/1..8, and /animations[/1..8].
  * Returns zero-based index (0..7) or null if not a preview URL.
  */
 function getAnimationPreviewIndex() {
-  const hashMatch = window.location.hash.match(/^#\/?animations\/(\d+)\/?$/i);
-  const pathMatch = window.location.pathname.match(/\/animations\/(\d+)\/?$/i);
-  const raw = hashMatch ? hashMatch[1] : pathMatch ? pathMatch[1] : null;
-  if (!raw) return null;
-  const num = Number.parseInt(raw, 10);
+  const hashMatch = window.location.hash.match(/^#\/?animations(?:\/(\d+))?\/?$/i);
+  const pathMatch = window.location.pathname.match(/\/animations(?:\/(\d+))?\/?$/i);
+  const match = hashMatch || pathMatch;
+  if (!match) return null;
+  if (!match[1]) return 0;
+  const num = Number.parseInt(match[1], 10);
   if (!Number.isInteger(num) || num < 1 || num > PREVIEW_ANIMATION_IDS.length) return null;
   return num - 1;
 }
@@ -597,7 +598,7 @@ async function bootstrap() {
       state.prefillJoinCode = hashCode;
       activeViewKey = '';
       renderCurrentView();
-    } else if (activeViewKey.startsWith('preview:')) {
+    } else if (activeViewKey.startsWith('preview:') || activeViewKey === '') {
       activeViewKey = '';
       renderCurrentView();
     }
