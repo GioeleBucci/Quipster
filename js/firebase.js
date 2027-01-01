@@ -6,6 +6,7 @@ import {
 } from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js';
 import {
   collection,
+  deleteDoc,
   doc,
   documentId,
   getDoc,
@@ -333,6 +334,57 @@ export async function joinRoom({ code, uid, playerName, avatar }) {
 
 export async function updatePlayerAvatar(code, uid, avatar) {
   await updateDoc(playerDocRef(code, uid), { avatar });
+}
+
+/**
+ * Cleanly remove the leaving player from Firestore so they never remain as a ghost.
+ * If the leaving player is the current host and other players remain, atomically
+ * hands off `host` to a remaining player in the same writeBatch.
+ */
+export async function leaveRoomInFirestore({
+  code,
+  uid,
+  isCurrentHost = false,
+  phase = 'lobby'
+}) {
+  if (!code || !uid) return;
+  const preservePlayerDoc = phase === 'final';
+
+  if (isCurrentHost) {
+    let nextHostUid = null;
+    try {
+      const snap = await getDocs(playersColRef(code));
+      const others = snap.docs
+        .map((d) => ({ uid: d.id, ...d.data() }))
+        .filter((p) => p.uid !== uid)
+        .sort((a, b) => (a.name || '').localeCompare(b.name || '') || a.uid.localeCompare(b.uid));
+      if (others.length > 0) {
+        nextHostUid = others[0].uid;
+      }
+    } catch {
+      // Fall through to best-effort player deletion below.
+    }
+
+    if (nextHostUid) {
+      try {
+        if (preservePlayerDoc) {
+          await updateDoc(roomDocRef(code), { host: nextHostUid });
+        } else {
+          const batch = writeBatch(getDb());
+          batch.update(roomDocRef(code), { host: nextHostUid });
+          batch.delete(playerDocRef(code, uid));
+          await batch.commit();
+        }
+        return;
+      } catch {
+        // Race with chosen next host leaving; fall through to deleting own doc.
+      }
+    }
+  }
+
+  if (!preservePlayerDoc) {
+    await deleteDoc(playerDocRef(code, uid));
+  }
 }
 
 export function subscribeRoom(code, onData, onError) {

@@ -127,14 +127,16 @@ function scheduleDeadlineCheck(room) {
 }
 
 async function syncLobbyScores() {
-  if (!isHost() || !state.room || state.room.phase !== 'lobby') return;
+  if (!isHost() || !state.room || state.room.phase !== 'lobby' || !state.playersLoaded) return;
   const currentScores = state.room.scores || {};
+  const activeUids = new Set(state.players.map((p) => p.uid));
   const missing = state.players.filter((p) => typeof currentScores[p.uid] !== 'number');
-  if (missing.length === 0) return;
+  const stale = Object.keys(currentScores).filter((uid) => !activeUids.has(uid));
+  if (missing.length === 0 && stale.length === 0) return;
 
-  const nextScores = { ...currentScores };
-  for (const p of missing) {
-    nextScores[p.uid] = 0;
+  const nextScores = {};
+  for (const p of state.players) {
+    nextScores[p.uid] = typeof currentScores[p.uid] === 'number' ? currentScores[p.uid] : 0;
   }
   try {
     await updateRoomFields(state.roomCode, { scores: nextScores });
@@ -165,28 +167,28 @@ function syncSubmittedCount(phase, round, count) {
 }
 
 function checkAnsweringComplete() {
-  if (!isHost() || !state.room || state.room.phase !== 'answering') return;
-  const totalPlayers = state.players.length;
-  if (totalPlayers === 0) return;
+  if (!isHost() || !state.room || state.room.phase !== 'answering' || !state.playersLoaded) return;
+  if (state.players.length === 0) return;
 
   const authorUids = new Set(liveAuthors.map((a) => a.uid));
   const answerIds = new Set(liveAnswers.map((a) => a.id));
+  const allPlayersAnswered = state.players.every((p) => authorUids.has(p.uid));
   const allAuthorsHaveAnswers =
     liveAuthors.length > 0 && liveAuthors.every((a) => answerIds.has(a.answerId));
 
-  if (authorUids.size >= totalPlayers && allAuthorsHaveAnswers) {
+  if (allPlayersAnswered && allAuthorsHaveAnswers) {
     advanceFromAnswering().catch(console.error);
   }
 }
 
 function checkGuessingComplete() {
-  if (!isHost() || !state.room || state.room.phase !== 'guessing') return;
-  const totalPlayers = state.players.length;
-  if (totalPlayers === 0) return;
+  if (!isHost() || !state.room || state.room.phase !== 'guessing' || !state.playersLoaded) return;
+  if (state.players.length === 0) return;
 
   const guesserUids = new Set(liveGuesses.map((g) => g.uid));
+  const allPlayersGuessed = state.players.every((p) => guesserUids.has(p.uid));
   const allTimestampsResolved = liveGuesses.every((g) => g.submittedAt != null);
-  if (guesserUids.size >= totalPlayers && allTimestampsResolved) {
+  if (allPlayersGuessed && allTimestampsResolved) {
     advanceFromGuessing().catch(console.error);
   }
 }
@@ -275,7 +277,15 @@ export function syncHostController() {
     return;
   }
 
-  if (room.phase === 'prompting' || room.phase === 'reveal' || room.phase === 'awards') {
+  if (room.phase === 'prompting') {
+    if (activeKey) clearHostSubscriptions();
+    if (room.promptAuthor && state.playersLoaded && !state.playersByUid.has(room.promptAuthor)) {
+      clearPromptAuthor().catch(console.error);
+    }
+    return;
+  }
+
+  if (room.phase === 'reveal' || room.phase === 'awards') {
     if (activeKey) clearHostSubscriptions();
     return;
   }

@@ -3,7 +3,7 @@ import { launchConfetti, stopConfetti } from '../confetti.js';
 import { playAgainAsHost } from '../host.js';
 import { t } from '../i18n.js';
 import { playFanfare, playPop } from '../sound.js';
-import { isHost, leaveRoomLocal, state } from '../state.js';
+import { isHost, leaveRoom, state } from '../state.js';
 import {
   clearNode,
   createAvatarBadge,
@@ -120,20 +120,21 @@ export function mountFinalView(container, { onRoomError }) {
       );
     }
 
-    actionsEl.appendChild(
-      el(
-        'button',
-        {
-          type: 'button',
-          className: 'btn btn--ghost btn--sm',
-          onClick: () => {
-            playPop();
-            leaveRoomLocal();
-          }
-        },
-        t('final.backHome')
-      )
+    const backHomeBtn = el(
+      'button',
+      {
+        type: 'button',
+        className: 'btn btn--ghost btn--sm',
+        onClick: async () => {
+          if (backHomeBtn.disabled) return;
+          backHomeBtn.disabled = true;
+          playPop();
+          await leaveRoom();
+        }
+      },
+      t('final.backHome')
     );
+    actionsEl.appendChild(backHomeBtn);
 
     root.appendChild(
       el(

@@ -483,6 +483,50 @@ export function showHelpModal() {
   nextBtn.focus();
 }
 
+function legacyCopyText(text) {
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.top = '0';
+    ta.style.left = '-9999px';
+    ta.style.opacity = '0';
+    ta.style.fontSize = '16px';
+    document.body.appendChild(ta);
+    ta.focus({ preventScroll: true });
+    ta.select();
+    ta.setSelectionRange(0, text.length);
+    const ok = document.execCommand('copy');
+    ta.remove();
+    return Boolean(ok);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Reliable cross-platform clipboard copy (desktop + iOS Safari + Android Chrome/Firefox).
+ * Tries Clipboard API on secure contexts and falls back to synchronous execCommand('copy').
+ */
+export async function copyTextToClipboard(text) {
+  const value = String(text || '');
+  if (!value) return false;
+  if (
+    window.isSecureContext &&
+    navigator.clipboard &&
+    typeof navigator.clipboard.writeText === 'function'
+  ) {
+    try {
+      await navigator.clipboard.writeText(value);
+      return true;
+    } catch {
+      // Fall back to legacy copy below.
+    }
+  }
+  return legacyCopyText(value);
+}
+
 export function sanitizePlayerName(raw) {
   return String(raw || '')
     .replace(/\s+/g, ' ')

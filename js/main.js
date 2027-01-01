@@ -8,14 +8,15 @@ import {
   getHashRoomCode,
   getReconnectCandidate,
   isHost,
-  leaveRoomLocal,
+  leaveRoom,
   loadFirebase,
+  setBeforeLeaveHook,
   startBackgroundAuth,
   state,
   subscribeState,
   tryAutoReconnect
 } from './state.js';
-import { clearNode, el, setUrgencyLevel, showHelpModal, showToast } from './ui.js';
+import { clearNode, el, setUrgencyLevel, showConfirmModal, showHelpModal, showToast } from './ui.js';
 import { mountLandingView } from './views/landing.js';
 
 const appEl = document.getElementById('app');
@@ -474,7 +475,9 @@ async function bootstrap() {
   });
   window.addEventListener('offline', updateOfflineBanner);
 
-  brandLinkEl.addEventListener('click', (e) => {
+  setBeforeLeaveHook(stopHostControllerSafe);
+
+  brandLinkEl.addEventListener('click', async (e) => {
     e.preventDefault();
     if (getAnimationPreviewIndex() !== null) {
       playPop();
@@ -482,8 +485,17 @@ async function bootstrap() {
       return;
     }
     if (state.roomCode) {
+      const phase = state.room?.phase;
+      if (phase && phase !== 'lobby' && phase !== 'final') {
+        const ok = await showConfirmModal({
+          title: t('app.leaveModalTitle'),
+          body: t('app.leaveModalBody'),
+          confirmLabel: t('lobby.leaveRoom')
+        });
+        if (!ok) return;
+      }
       playPop();
-      leaveRoomLocal();
+      await leaveRoom();
     }
   });
 

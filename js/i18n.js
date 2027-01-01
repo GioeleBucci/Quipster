@@ -37,6 +37,8 @@ const TRANSLATIONS = {
     'app.autoJoinErr': 'Could not join the new room automatically.',
     'app.modalCancel': 'Cancel',
     'app.modalConfirm': 'Confirm',
+    'app.leaveModalTitle': 'Leave this game?',
+    'app.leaveModalBody': 'You will be removed from the room for all other players.',
     'app.close': 'Close',
 
     'help.openAria': 'How to play',
@@ -316,6 +318,8 @@ const TRANSLATIONS = {
     'app.autoJoinErr': 'Impossibile entrare automaticamente nella nuova stanza.',
     'app.modalCancel': 'Annulla',
     'app.modalConfirm': 'Conferma',
+    'app.leaveModalTitle': 'Uscire dalla partita?',
+    'app.leaveModalBody': 'Verrai rimosso dalla stanza anche per tutti gli altri giocatori.',
     'app.close': 'Chiudi',
 
     'help.openAria': 'Come si gioca',

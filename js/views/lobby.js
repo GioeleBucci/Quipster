@@ -14,9 +14,10 @@ import { updatePlayerAvatar } from '../firebase.js';
 import { startGame, updateHostSettings } from '../host.js';
 import { t } from '../i18n.js';
 import { playAvatarSelect, playGameStart, playJoin, playPop } from '../sound.js';
-import { getMe, isHost, leaveRoomLocal, savePlayerProfile, state } from '../state.js';
+import { getMe, isHost, leaveRoom, savePlayerProfile, state } from '../state.js';
 import {
   clearNode,
+  copyTextToClipboard,
   createPlayerTag,
   el,
   showQrModal,
@@ -48,8 +49,13 @@ export function mountLobbyView(container) {
       type: 'button',
       className: 'btn btn--cyan btn--sm',
       onClick: async () => {
-        playPop();
         const url = getInviteUrl();
+        const copied = await copyTextToClipboard(url);
+        playPop();
+        if (copied) {
+          showToast(t('lobby.inviteCopied'), 'success');
+          return;
+        }
         try {
           if (navigator.share) {
             await navigator.share({
@@ -59,11 +65,10 @@ export function mountLobbyView(container) {
             });
             return;
           }
-          await navigator.clipboard.writeText(url);
-          showToast(t('lobby.inviteCopied'), 'success');
-        } catch {
-          showToast(t('lobby.shareFallback', { code: state.roomCode }), 'info');
+        } catch (err) {
+          if (err?.name === 'AbortError') return;
         }
+        showToast(t('lobby.shareFallback', { code: state.roomCode }), 'info');
       }
     },
     t('lobby.copyInvite')
@@ -127,9 +132,11 @@ export function mountLobbyView(container) {
     {
       type: 'button',
       className: 'btn btn--danger btn--leave',
-      onClick: () => {
+      onClick: async () => {
+        if (leaveBtn.disabled) return;
+        leaveBtn.disabled = true;
         playPop();
-        leaveRoomLocal();
+        await leaveRoom();
       }
     },
     t('lobby.leaveRoom')

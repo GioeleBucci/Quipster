@@ -12,7 +12,13 @@ let unsubPlayers = null;
 let enterSessionSeq = 0;
 let firebaseModulePromise = null;
 let authReadyPromise = null;
+let beforeLeaveHook = null;
+let leavingRoom = false;
 const promptsCache = new Map();
+
+export function setBeforeLeaveHook(fn) {
+  beforeLeaveHook = typeof fn === 'function' ? fn : null;
+}
 
 export function loadFirebase() {
   if (!firebaseModulePromise) {
@@ -46,6 +52,7 @@ export const state = {
   room: null,
   players: [],
   playersByUid: new Map(),
+  playersLoaded: false,
   preferredLanguage: DEFAULT_LANGUAGE,
   // Per-round cached client data (loaded once per phase via getDocs/getDoc).
   roundData: {
@@ -180,12 +187,49 @@ export function leaveRoomLocal() {
   state.room = null;
   state.players = [];
   state.playersByUid = new Map();
+  state.playersLoaded = false;
   state.autoJoiningNextRoom = false;
   resetRoundData(0);
   setActiveLanguage(state.preferredLanguage);
   localStorage.removeItem(STORAGE_KEYS.LAST_ROOM);
   setHashRoomCode('');
   notifyState('leave');
+}
+
+export async function leaveRoom() {
+  if (leavingRoom) return;
+  const code = state.roomCode;
+  const uid = state.uid;
+  const room = state.room;
+  if (!code) {
+    leaveRoomLocal();
+    return;
+  }
+
+  const wasHost = Boolean(uid && room && room.host === uid);
+  const phase = room?.phase || 'lobby';
+
+  leavingRoom = true;
+  if (beforeLeaveHook) {
+    try {
+      beforeLeaveHook();
+    } catch {
+      // Ignore cleanup errors.
+    }
+  }
+  detachRoomListeners();
+
+  try {
+    if (uid) {
+      const { leaveRoomInFirestore } = await loadFirebase();
+      await leaveRoomInFirestore({ code, uid, isCurrentHost: wasHost, phase });
+    }
+  } catch (err) {
+    console.warn('Could not remove player from Firestore on room exit:', err);
+  } finally {
+    leavingRoom = false;
+    leaveRoomLocal();
+  }
 }
 
 export function enterRoom(code, onRoomError, { initialRoom = null, initialPlayers = null } = {}) {
@@ -196,6 +240,7 @@ export function enterRoom(code, onRoomError, { initialRoom = null, initialPlayer
   state.room = initialRoom || null;
   state.players = Array.isArray(initialPlayers) ? initialPlayers : [];
   state.playersByUid = new Map(state.players.map((p) => [p.uid, p]));
+  state.playersLoaded = Array.isArray(initialPlayers);
   state.autoJoiningNextRoom = false;
   resetRoundData(initialRoom?.round || 0);
 
@@ -260,6 +305,7 @@ export function enterRoom(code, onRoomError, { initialRoom = null, initialPlayer
           if (sessionSeq !== enterSessionSeq) return;
           state.players = players;
           state.playersByUid = new Map(players.map((p) => [p.uid, p]));
+          state.playersLoaded = true;
           notifyState('players');
         },
         (err) => {

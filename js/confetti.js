@@ -7,6 +7,13 @@ function prefersReducedMotion() {
   return window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
+function isMobileScreen() {
+  return (
+    (typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches) ||
+    window.innerWidth <= 640
+  );
+}
+
 export function stopConfetti() {
   if (rafId !== null) {
     cancelAnimationFrame(rafId);
@@ -17,10 +24,12 @@ export function stopConfetti() {
   if (canvas) {
     const ctx = canvas.getContext('2d');
     if (ctx) ctx.clearRect(0, 0, canvas.width, canvas.height);
+    canvas.width = 0;
+    canvas.height = 0;
   }
 }
 
-export function launchConfetti(durationMs = 4200) {
+export function launchConfetti(durationMs = 3600) {
   if (prefersReducedMotion()) return;
   const canvas = document.getElementById('confetti-canvas');
   if (!canvas) return;
@@ -29,22 +38,24 @@ export function launchConfetti(durationMs = 4200) {
 
   stopConfetti();
 
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
-  const resize = () => {
-    canvas.width = window.innerWidth * dpr;
-    canvas.height = window.innerHeight * dpr;
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  };
-  resize();
+  const mobile = isMobileScreen();
+  const width = window.innerWidth;
+  const height = window.innerHeight;
+  const dpr = mobile ? 1 : Math.min(window.devicePixelRatio || 1, 1.5);
+  canvas.width = Math.round(width * dpr);
+  canvas.height = Math.round(height * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-  const count = Math.min(120, Math.max(60, Math.floor(window.innerWidth / 8)));
+  const count = mobile
+    ? Math.min(32, Math.max(22, Math.floor(width / 14)))
+    : Math.min(76, Math.max(48, Math.floor(width / 14)));
   particles = Array.from({ length: count }, () => ({
-    x: Math.random() * window.innerWidth,
-    y: -20 - Math.random() * window.innerHeight * 0.6,
+    x: Math.random() * width,
+    y: -20 - Math.random() * height * 0.55,
     w: 7 + Math.random() * 8,
     h: 5 + Math.random() * 7,
     vx: (Math.random() - 0.5) * 4.2,
-    vy: 2.5 + Math.random() * 4.5,
+    vy: 2.8 + Math.random() * 4.4,
     rot: Math.random() * Math.PI * 2,
     vrot: (Math.random() - 0.5) * 0.22,
     color: COLORS[Math.floor(Math.random() * COLORS.length)]
@@ -54,9 +65,9 @@ export function launchConfetti(durationMs = 4200) {
 
   const frame = (now) => {
     const elapsed = now - start;
-    const fade = elapsed > durationMs - 900 ? Math.max(0, (durationMs - elapsed) / 900) : 1;
+    const fade = elapsed > durationMs - 800 ? Math.max(0, (durationMs - elapsed) / 800) : 1;
 
-    ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+    ctx.clearRect(0, 0, width, height);
     ctx.globalAlpha = fade;
 
     for (const p of particles) {
@@ -65,10 +76,10 @@ export function launchConfetti(durationMs = 4200) {
       p.vy += 0.05;
       p.rot += p.vrot;
 
-      if (p.y > window.innerHeight + 30 && elapsed < durationMs - 1100) {
+      if (p.y > height + 30 && elapsed < durationMs - 1000) {
         p.y = -20;
-        p.x = Math.random() * window.innerWidth;
-        p.vy = 2.5 + Math.random() * 4;
+        p.x = Math.random() * width;
+        p.vy = 2.8 + Math.random() * 4;
       }
 
       ctx.save();

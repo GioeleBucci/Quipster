@@ -27,7 +27,7 @@ rules_version = '2';
 //   - awards: list (optional, max 6 items) - selected Honorable Mentions awards
 //   - awardIndex: int (optional, 0..6) - current Honorable Mentions step index
 //
-// Subcollection: rooms/{code}/players/{uid}
+// Subcollection: rooms/{code}/players/{uid} (deletable by owner on room exit)
 //   - name: string (required, 1..16 chars, immutable after create)
 //   - avatar: int (required, 0..11, editable by owner in lobby only)
 //
@@ -123,6 +123,7 @@ service cloud.firestore {
           'phaseDuration', 'scores', 'settings'
         ])
         && data.host is string && data.host.size() >= 1 && data.host.size() <= 128
+        && data.host.matches('^[^/]+$') && data.host != '.' && data.host != '..'
         && validPhase(data.phase)
         && data.round is int && data.round >= 0 && data.round <= 10
         && data.totalRounds is int && data.totalRounds >= 3 && data.totalRounds <= 10
@@ -180,7 +181,8 @@ service cloud.firestore {
         && (!('awards' in request.resource.data) || request.resource.data.awards.size() == 0)
         && (!('awardIndex' in request.resource.data) || request.resource.data.awardIndex == 0);
 
-      // Host can update room state, OR any current player can:
+      // Host can update room state (voluntary host transfer requires target player to exist after write),
+      // OR any current player can:
       //  1) take over host if an active phase is 20+ seconds past phaseEndsAt (no handover in lobby/final),
       //  2) if selected as promptAuthor during 'prompting', submit their custom prompt and transition to 'answering',
       //  3) atomically increment submittedCount by +1 in the same writeBatch when creating their
@@ -190,6 +192,10 @@ service cloud.firestore {
           resource.data.host == request.auth.uid
           && validRoomFields(request.resource.data)
           && validPhaseStartedAtUpdate()
+          && (
+            request.resource.data.host == resource.data.host
+            || existsAfter(playerPath(code, request.resource.data.host))
+          )
         )
         || (
           isPlayer(code)
@@ -238,10 +244,10 @@ service cloud.firestore {
         )
       );
 
-      // Players subcollection: join in lobby as own uid; avatar can be changed in lobby only.
+      // Players subcollection: join in lobby as own uid; avatar can be changed in lobby; owner can self-delete on exit.
       match /players/{uid} {
         allow read: if isPlayer(code);
-        allow delete: if false;
+        allow delete: if isSignedIn() && uid == request.auth.uid;
 
         allow update: if isSignedIn()
           && uid == request.auth.uid

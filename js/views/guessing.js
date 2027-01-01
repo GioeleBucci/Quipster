@@ -227,6 +227,12 @@ export function mountGuessingView(container) {
     const ordered = getOrderedAnswers();
     const assignable = getAssignableAnswers();
     const candidates = getCandidatePlayers();
+    const candidateUids = new Set(candidates.map((p) => p.uid));
+    for (const [ansId, assignedUid] of Array.from(assignments.entries())) {
+      if (!candidateUids.has(assignedUid)) {
+        assignments.delete(ansId);
+      }
+    }
     const requiredMatches = Math.min(assignable.length, candidates.length);
 
     if (selectedAnswerId && !assignable.some((a) => a.id === selectedAnswerId)) {

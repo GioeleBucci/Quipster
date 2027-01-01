@@ -25,7 +25,30 @@ let desiredCategory = null;
 let switchingToCategory = null;
 let pendingPlayOnGesture = false;
 let gestureHooked = false;
+let pausedForBackground = false;
+let visibilityHooked = false;
 let switchSeq = 0;
+
+function isMobileDevice() {
+  if (typeof window === 'undefined' || typeof navigator === 'undefined') return false;
+  const coarse =
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(pointer: coarse)').matches;
+  const uaMobile =
+    navigator.userAgentData?.mobile === true ||
+    /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini|Mobile/i.test(
+      navigator.userAgent || ''
+    );
+  return coarse || uaMobile;
+}
+
+function isHiddenOnMobile() {
+  return (
+    isMobileDevice() &&
+    typeof document !== 'undefined' &&
+    (document.hidden || document.visibilityState === 'hidden')
+  );
+}
 
 function clearAudioFade(audio) {
   const timer = fadeTimers.get(audio);
@@ -167,7 +190,7 @@ function ensureGestureUnlock() {
   if (gestureHooked) return;
   gestureHooked = true;
   const unlock = (event) => {
-    if (!pendingPlayOnGesture || musicMuted) return;
+    if (!pendingPlayOnGesture || musicMuted || pausedForBackground || isHiddenOnMobile()) return;
     if (event?.target?.closest?.('#music-toggle')) return;
     pendingPlayOnGesture = false;
 
@@ -183,9 +206,15 @@ function ensureGestureUnlock() {
               activeAudio !== audio ||
               !liveAudios.has(audio) ||
               musicMuted ||
+              pausedForBackground ||
+              isHiddenOnMobile() ||
               desiredCategory !== targetCategory
             ) {
-              killAudio(audio);
+              if ((pausedForBackground || isHiddenOnMobile()) && activeAudio === audio) {
+                try { audio.pause(); } catch {}
+              } else {
+                killAudio(audio);
+              }
               return;
             }
             fadeAudioVolume(audio, audio.volume, TARGET_VOLUME, FADE_DURATION_MS);
@@ -195,6 +224,7 @@ function ensureGestureUnlock() {
               activeAudio === audio &&
               liveAudios.has(audio) &&
               !musicMuted &&
+              !pausedForBackground &&
               desiredCategory === targetCategory
             ) {
               pendingPlayOnGesture = true;
@@ -212,7 +242,15 @@ function ensureGestureUnlock() {
 }
 
 function startTrackForCategory(category, tracks, seq) {
-  if (seq !== switchSeq || desiredCategory !== category || musicMuted) return;
+  if (
+    seq !== switchSeq ||
+    desiredCategory !== category ||
+    musicMuted ||
+    pausedForBackground ||
+    isHiddenOnMobile()
+  ) {
+    return;
+  }
 
   // Invariant: guarantee no other track can ever remain playing alongside the new one.
   for (const existing of Array.from(liveAudios)) {
@@ -234,7 +272,14 @@ function startTrackForCategory(category, tracks, seq) {
   liveAudios.add(audio);
 
   audio.onended = () => {
-    if (activeAudio !== audio || !liveAudios.has(audio) || desiredCategory !== category || musicMuted) {
+    if (
+      activeAudio !== audio ||
+      !liveAudios.has(audio) ||
+      desiredCategory !== category ||
+      musicMuted ||
+      pausedForBackground ||
+      isHiddenOnMobile()
+    ) {
       killAudio(audio);
       return;
     }
@@ -262,9 +307,15 @@ function startTrackForCategory(category, tracks, seq) {
           activeAudio !== audio ||
           !liveAudios.has(audio) ||
           musicMuted ||
+          pausedForBackground ||
+          isHiddenOnMobile() ||
           desiredCategory !== category
         ) {
-          killAudio(audio);
+          if ((pausedForBackground || isHiddenOnMobile()) && activeAudio === audio) {
+            try { audio.pause(); } catch {}
+          } else {
+            killAudio(audio);
+          }
           return;
         }
         pendingPlayOnGesture = false;
@@ -276,6 +327,8 @@ function startTrackForCategory(category, tracks, seq) {
           activeAudio !== audio ||
           !liveAudios.has(audio) ||
           musicMuted ||
+          pausedForBackground ||
+          isHiddenOnMobile() ||
           desiredCategory !== category
         ) {
           killAudio(audio);
@@ -286,13 +339,110 @@ function startTrackForCategory(category, tracks, seq) {
         ensureGestureUnlock();
       });
   } else {
-    if (activeAudio !== audio || !liveAudios.has(audio) || musicMuted) {
+    if (activeAudio !== audio || !liveAudios.has(audio) || musicMuted || pausedForBackground) {
       killAudio(audio);
       return;
     }
     fadeAudioVolume(audio, 0, TARGET_VOLUME, FADE_DURATION_MS);
   }
 }
+
+function pauseForMobileBackground() {
+  if (!isMobileDevice()) return;
+  pausedForBackground = true;
+  pendingPlayOnGesture = false;
+  switchingToCategory = null;
+  switchSeq += 1;
+
+  for (const audio of Array.from(liveAudios)) {
+    clearAudioFade(audio);
+    if (audio === activeAudio) {
+      try {
+        audio.pause();
+      } catch {
+        // Ignore pause errors.
+      }
+    } else {
+      killAudio(audio);
+    }
+  }
+}
+
+function resumeFromMobileBackground() {
+  if (!pausedForBackground) return;
+  if (typeof document !== 'undefined' && (document.hidden || document.visibilityState === 'hidden')) {
+    return;
+  }
+  pausedForBackground = false;
+
+  if (musicMuted || !desiredCategory) {
+    killAllAudio();
+    return;
+  }
+
+  if (activeAudio && liveAudios.has(activeAudio) && currentCategory === desiredCategory) {
+    const audio = activeAudio;
+    const targetCategory = desiredCategory;
+    audio.muted = false;
+    const playPromise = audio.play();
+    if (playPromise && typeof playPromise.then === 'function') {
+      playPromise
+        .then(() => {
+          if (
+            activeAudio !== audio ||
+            !liveAudios.has(audio) ||
+            musicMuted ||
+            pausedForBackground ||
+            isHiddenOnMobile() ||
+            desiredCategory !== targetCategory
+          ) {
+            if ((pausedForBackground || isHiddenOnMobile()) && activeAudio === audio) {
+              try { audio.pause(); } catch {}
+            } else {
+              killAudio(audio);
+            }
+            return;
+          }
+          fadeAudioVolume(audio, 0, TARGET_VOLUME, Math.round(FADE_DURATION_MS * 0.7));
+        })
+        .catch(() => {
+          if (
+            activeAudio === audio &&
+            liveAudios.has(audio) &&
+            !musicMuted &&
+            !pausedForBackground &&
+            desiredCategory === targetCategory
+          ) {
+            pendingPlayOnGesture = true;
+            ensureGestureUnlock();
+          }
+        });
+    } else {
+      fadeAudioVolume(audio, 0, TARGET_VOLUME, Math.round(FADE_DURATION_MS * 0.7));
+    }
+    return;
+  }
+
+  setMusicCategory(desiredCategory);
+}
+
+function ensureVisibilityHandling() {
+  if (visibilityHooked || typeof document === 'undefined' || typeof window === 'undefined') return;
+  visibilityHooked = true;
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden || document.visibilityState === 'hidden') {
+      pauseForMobileBackground();
+    } else {
+      resumeFromMobileBackground();
+    }
+  });
+  window.addEventListener('pagehide', () => pauseForMobileBackground());
+  window.addEventListener('pageshow', () => resumeFromMobileBackground());
+  document.addEventListener('freeze', () => pauseForMobileBackground());
+}
+
+ensureVisibilityHandling();
 
 export function isMusicMuted() {
   return musicMuted;
@@ -340,6 +490,16 @@ export async function setMusicCategory(category) {
     switchingToCategory = null;
     switchSeq += 1;
     killAllAudio();
+    return;
+  }
+
+  if (pausedForBackground || isHiddenOnMobile()) {
+    pausedForBackground = true;
+    switchingToCategory = null;
+    switchSeq += 1;
+    if (currentCategory !== next) {
+      killAllAudio();
+    }
     return;
   }
 
